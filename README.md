@@ -81,16 +81,18 @@ expense, Google Pay initiation + webhook, duplicate-webhook idempotency,
 overdraft rejection, and 404 handling.
 
 ```bash
-# terminal 1
-cd backend && ./target/release/finance-backend
+# terminal 1 — throwaway data file so the smoke run never touches real state
+cd backend
+FINANCE_DATA_FILE=/tmp/finance-smoke.json PORT=8099 ./target/release/finance-backend
 
 # terminal 2
-cd frontend && npm run smoke
-# or against another instance:
+cd frontend
 SMOKE_API_URL=http://localhost:8099/api/v1 npm run smoke
+rm -f /tmp/finance-smoke.json
 ```
 
-Expected output ends with `14 passed, 0 failed`.
+Expected output ends with `14 passed, 0 failed`. The script asserts exactly two
+transactions, so always point it at a fresh data file.
 
 The Android sync endpoint is idempotent per `client_id`:
 

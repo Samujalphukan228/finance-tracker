@@ -75,17 +75,29 @@ The APK ends up at `app/build/outputs/apk/debug/app-debug.apk`.
 
 ## Install and set up
 
-1. Copy the APK to the phone and install it. Allow **Install unknown apps** for
-   your file manager/browser.
-2. Open **Finance Tracker**.
-3. Grant the permissions in order:
+### Install over USB (optional)
+
+With the phone connected and USB debugging enabled:
+
+```bash
+cd android
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Or copy the APK to the phone and install it, allowing **Install unknown apps**
+for your file manager/browser.
+
+1. Open **Finance Tracker**.
+2. Grant the permissions in order:
    - **Accessibility** — Settings → Accessibility → Downloaded apps → Finance
      Tracker → On.
    - **Display over other apps** — allow.
    - **Notification access** — allow.
    - **Battery unrestricted** — allow (important on Xiaomi/Samsung/Vivo/etc.).
-4. **Android 13+ only:** if Accessibility is greyed out, open **App info → ⋮ →
+3. **Android 13+ only:** if Accessibility is greyed out, open **App info → ⋮ →
    Allow restricted settings**, then enable Accessibility again.
+4. Tap **Preview the purpose popup**. If the ₹450 / Sharma Store card appears and
+   the keyboard opens, overlays and input are working.
 5. Set **Backend URL**, for example `http://192.168.1.10:8090/api/v1`
    (find your PC's LAN IP; the backend listens on `0.0.0.0:8090`).
 6. Paste the **Device token** from `../backend/.env`
@@ -96,6 +108,19 @@ The APK ends up at `app/build/outputs/apk/debug/app-debug.apk`.
    you tap Pay.
 
 ## HTTP vs HTTPS
+
+Find the PC's LAN IP with `hostname -I` (Linux) or `ipconfig` (Windows). If the
+phone cannot reach the backend, allow the port and test it from the phone's
+browser first:
+
+```bash
+sudo ufw allow 8090/tcp        # if you use ufw
+curl http://<PC-LAN-IP>:8090/health
+```
+
+The phone browser should show `{"status":"ok"}` at
+`http://<PC-LAN-IP>:8090/health`. If it does not, the phone and PC are on
+different networks or the firewall is blocking the port.
 
 The app allows cleartext HTTP for LAN testing
 (`app/src/main/res/xml/network_security_config.xml`). That is fine on your own

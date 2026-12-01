@@ -32,6 +32,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var lastParsed: TextView
     private lateinit var paymentsContainer: LinearLayout
     private lateinit var db: Db
+    private var previewOverlay: PurposeOverlay? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -97,6 +98,9 @@ class MainActivity : AppCompatActivity() {
                     if (ok) editBalance.setText("")
                 }
             }.start()
+        }
+        findViewById<Button>(R.id.btnPreviewPopup).setOnClickListener {
+            previewPopup()
         }
     }
 
@@ -199,8 +203,24 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun requestBatteryExemption() {
-        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+    private fun previewPopup() {
+        if (!Settings.canDrawOverlays(this)) {
+            toast("Allow display over other apps first")
+            return
+        }
+        val overlay = previewOverlay ?: PurposeOverlay(this).also { previewOverlay = it }
+        toast("Preview: this is the popup GPay will trigger")
+        overlay.show(
+            amountPaise = 45_000,
+            payee = "Sharma Store",
+            onSave = { purpose ->
+                toast(if (purpose.isBlank()) "Saved without a purpose" else "Saved: $purpose")
+            },
+            onSkip = { toast("Skipped") },
+        )
+    }
+
+    private fun requestBatteryExemption() {        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
         if (power.isIgnoringBatteryOptimizations(packageName)) {
             toast("Already unrestricted")
             return
@@ -244,6 +264,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        previewOverlay?.hide()
         db.close()
         super.onDestroy()
     }

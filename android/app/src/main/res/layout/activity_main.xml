@@ -101,6 +101,12 @@
             android:textColor="#7A4F01"
             android:textSize="12sp" />
 
+        <Button
+            android:id="@+id/btnPreviewPopup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Preview the purpose popup" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
