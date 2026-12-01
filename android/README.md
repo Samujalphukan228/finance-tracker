@@ -53,11 +53,22 @@ it as an artifact:
 
 ### Option C — command line
 
+The repo ships `android/build.sh`, which points Gradle at the local toolchain in
+`~/.local/share/finance-build` (override with `FINANCE_BUILD_HOME`):
+
 ```bash
-export ANDROID_HOME="$HOME/.local/share/finance-build/android-sdk"
-export JAVA_HOME="$HOME/.local/share/finance-build/jdk"
 cd android
-../.tools/gradle-8.7/bin/gradle assembleDebug
+./build.sh
+```
+
+If you installed the SDK elsewhere, build manually:
+
+```bash
+export ANDROID_HOME=/path/to/android-sdk
+export JAVA_HOME=/path/to/jdk-17
+cd android
+echo "sdk.dir=$ANDROID_HOME" > local.properties
+gradle assembleDebug   # or /path/to/gradle-8.7/bin/gradle
 ```
 
 The APK ends up at `app/build/outputs/apk/debug/app-debug.apk`.

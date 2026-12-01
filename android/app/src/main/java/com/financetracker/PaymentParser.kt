@@ -30,6 +30,58 @@ object PaymentParser {
     )
     private val SCREEN_HINT = Regex("""(?i)\b(pay|paying|amount|upi|to)\b""")
 
+    /// Screens that show money but are not a payment (home screen, balance).
+    private val BLOCKED_SCREENS = listOf(
+        "available balance",
+        "account balance",
+        "bank balance",
+        "check balance",
+        "rewards",
+        "cashback",
+        "offers",
+        "referral",
+    )
+
+    /// Labels the accessibility tree exposes that are never a payee name.
+    private val UI_LABELS = setOf(
+        "pay",
+        "paying",
+        "pay again",
+        "amount",
+        "enter amount",
+        "add a note",
+        "add note",
+        "note",
+        "description",
+        "banking name",
+        "google pay",
+        "scan",
+        "scan any qr",
+        "scan any qr code",
+        "tap to pay",
+        "send money",
+        "send",
+        "receive",
+        "check balance",
+        "view all",
+        "rewards",
+        "offers",
+        "history",
+        "help",
+        "settings",
+        "back",
+        "cancel",
+        "share",
+        "bank account",
+        "accounts",
+        "updates",
+        "change",
+        "self transfer",
+        "mobile recharge",
+        "pay anyone",
+        "to",
+    )
+
     fun parseAmountPaise(text: String): Long? {
         val match = AMOUNT.find(text) ?: return null
         val raw = match.groupValues[1].replace(",", "")
@@ -44,15 +96,26 @@ object PaymentParser {
         if (cleaned.isEmpty()) return null
 
         val joined = cleaned.joinToString(" | ")
+        val lower = joined.lowercase()
         if (FAILED.containsMatchIn(joined)) return null
         if (SUCCESS.containsMatchIn(joined)) return null
+        if (BLOCKED_SCREENS.any { lower.contains(it) }) return null
 
         val amount = parseAmountPaise(joined) ?: return null
         if (amount <= 0) return null
         if (!SCREEN_HINT.containsMatchIn(joined)) return null
 
-        val payee = extractPayee(cleaned) ?: "Unknown"
+        // Requiring a payee avoids popping up on GPay's home/balance screens.
+        val payee = extractPayee(cleaned) ?: return null
         return ParsedScreen(amount, payee, joined)
+    }
+
+    private fun payeeCandidate(value: String): String? {
+        val trimmed = value.trim().trimEnd('.', ',', '!', ':', '-', ' ')
+        if (trimmed.length !in 2..60) return null
+        if (trimmed.any { it.isDigit() }) return null
+        if (trimmed.lowercase() in UI_LABELS) return null
+        return trimmed
     }
 
     private fun extractPayee(lines: List<String>): String? {
@@ -63,22 +126,19 @@ object PaymentParser {
             val lower = line.lowercase()
             for (prefix in prefixes) {
                 if (lower.startsWith(prefix) && line.length > prefix.length) {
-                    val value = line.substring(prefix.length).trim()
-                    if (value.isNotEmpty()) return value
+                    payeeCandidate(line.substring(prefix.length))?.let { return it }
                 }
             }
             val marker = " to "
             val index = lower.indexOf(marker)
             if (index > 0) {
-                val value = line.substring(index + marker.length).trim()
-                if (value.isNotEmpty() && value.none { it.isDigit() }) return value
+                payeeCandidate(line.substring(index + marker.length))?.let { return it }
             }
         }
 
         return lines
-            .filter { !AMOUNT.containsMatchIn(it) }
-            .filter { it.length in 2..40 }
-            .filter { it.none { ch -> ch.isDigit() } }
+            .filterNot { AMOUNT.containsMatchIn(it) }
+            .mapNotNull { payeeCandidate(it) }
             .maxByOrNull { it.length }
     }
 

@@ -35,6 +35,31 @@ class PaymentParserTest {
     }
 
     @Test
+    fun ignoresBalanceScreen() {
+        assertNull(
+            PaymentParser.parseScreen(
+                listOf("Pay", "₹450", "Available balance", "Check balance"),
+            ),
+        )
+    }
+
+    @Test
+    fun ignoresScreenWithoutPayee() {
+        assertNull(
+            PaymentParser.parseScreen(listOf("Pay", "₹450", "Enter amount")),
+        )
+    }
+
+    @Test
+    fun readsVpaPayee() {
+        val parsed = PaymentParser.parseScreen(
+            listOf("Pay", "₹100", "sharma@okhdfcbank"),
+        )
+        assertNotNull(parsed)
+        assertEquals("sharma@okhdfcbank", parsed!!.payee)
+    }
+
+    @Test
     fun parsesSuccessNotification() {
         val notification = PaymentParser.parseNotification(
             "Google Pay",

@@ -56,8 +56,8 @@ VITE_API_URL=http://localhost:8099/api/v1 npm run dev
 The APK is sideloaded, not published. Full setup is in
 [`android/README.md`](android/README.md).
 
-1. Build via GitHub Actions (workflow in `.github/workflows/android.yml`) or open
-   `android/` in Android Studio.
+1. Build with `cd android && ./build.sh` (uses the local toolchain), via GitHub
+   Actions (`.github/workflows/android.yml`), or open `android/` in Android Studio.
 2. Install `app-debug.apk`.
 3. Grant Accessibility, Display-over-other-apps, and Notification access.
 4. In the app, set:
