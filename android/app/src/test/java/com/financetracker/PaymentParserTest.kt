@@ -83,4 +83,26 @@ class PaymentParserTest {
         assertEquals(true, notification!!.failed)
         assertEquals(false, notification.success)
     }
+
+    @Test
+    fun ignoresTapToViewBoilerplate() {
+        val notification = PaymentParser.parseNotification(
+            "Google Pay",
+            "You paid ₹450 to Sharma Store. Tap to view details.",
+            null,
+        )
+        assertNotNull(notification)
+        assertEquals("Sharma Store", notification!!.payee)
+    }
+
+    @Test
+    fun rejectsViewAsPayee() {
+        val notification = PaymentParser.parseNotification(
+            "Google Pay",
+            "You paid ₹50 to view",
+            null,
+        )
+        assertNotNull(notification)
+        assertNull(notification!!.payee)
+    }
 }

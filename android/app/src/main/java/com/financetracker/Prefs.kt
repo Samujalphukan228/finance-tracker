@@ -7,6 +7,7 @@ object Prefs {
     private const val KEY_BACKEND = "backend_url"
     private const val KEY_TOKEN = "device_token"
     private const val KEY_LAST_NOTIFICATION = "last_notification"
+    private const val KEY_LAST_NOTIFICATION_FP = "last_notification_fp"
 
     private fun sp(context: Context) =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -30,5 +31,15 @@ object Prefs {
 
     fun setLastNotification(context: Context, value: String) {
         sp(context).edit().putString(KEY_LAST_NOTIFICATION, value.take(2000)).apply()
+    }
+
+    /// Identity of the last notification we processed. Payment apps repost the
+    /// same notification several times; this lets us skip the repeats without
+    /// ignoring a second payment of the same amount.
+    fun lastNotificationFingerprint(context: Context): String =
+        sp(context).getString(KEY_LAST_NOTIFICATION_FP, "") ?: ""
+
+    fun setLastNotificationFingerprint(context: Context, value: String) {
+        sp(context).edit().putString(KEY_LAST_NOTIFICATION_FP, value.take(500)).apply()
     }
 }

@@ -32,6 +32,17 @@ class PaymentNotificationListener : NotificationListenerService() {
         Prefs.setLastNotification(this, parsed.raw)
         if (!parsed.success && !parsed.failed) return
 
+        val fingerprint = listOf(
+            pkg,
+            sbn.id.toString(),
+            sbn.postTime.toString(),
+            title.orEmpty(),
+            text.orEmpty(),
+            bigText.orEmpty(),
+        ).joinToString("|")
+        if (fingerprint == Prefs.lastNotificationFingerprint(this)) return
+        Prefs.setLastNotificationFingerprint(this, fingerprint)
+
         val amount = parsed.amountPaise
         val db = Db(this)
         try {
@@ -66,8 +77,8 @@ class PaymentNotificationListener : NotificationListenerService() {
             } else {
                 val recent = db.findNear(
                     amount,
-                    now - 3 * 60_000,
-                    now + 60_000,
+                    now - 10_000,
+                    now + 5_000,
                     PaymentStatus.COMPLETED,
                 )
                 if (recent != null) return

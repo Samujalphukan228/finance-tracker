@@ -30,6 +30,26 @@ object PaymentParser {
     )
     private val SCREEN_HINT = Regex("""(?i)\b(pay|paying|amount|upi|to)\b""")
 
+    /// Words that appear after "to" in notification boilerplate, not payees.
+    private val PAYEE_STOPWORDS = setOf(
+        "view",
+        "view details",
+        "view transaction",
+        "details",
+        "tap to view",
+        "know more",
+        "pay",
+        "pay now",
+        "send",
+        "receive",
+        "success",
+        "successful",
+        "completed",
+        "google pay",
+        "phonepe",
+        "paytm",
+    )
+
     /// Screens that show money but are not a payment (home screen, balance).
     private val BLOCKED_SCREENS = listOf(
         "available balance",
@@ -161,17 +181,28 @@ object PaymentParser {
 
     private fun extractNotificationPayee(lines: List<String>): String? {
         lines.firstOrNull { VPA.matches(it) }?.let { return it }
+
+        val candidates = mutableListOf<String>()
         for (line in lines) {
             val lower = line.lowercase()
-            val marker = " to "
-            val index = lower.indexOf(marker)
-            if (index > 0) {
-                val value = line.substring(index + marker.length)
-                    .trim()
-                    .trimEnd('.', ',', '!')
-                if (value.isNotEmpty() && value.none { it.isDigit() }) return value
+            var index = lower.indexOf(" to ")
+            while (index >= 0) {
+                var value = line.substring(index + 4)
+                for (stop in listOf(" Tap to ", " tap to ", ". ", ", ")) {
+                    val cut = value.indexOf(stop, ignoreCase = true)
+                    if (cut >= 0) value = value.substring(0, cut)
+                }
+                value = value.trim().trimEnd('.', ',', '!')
+                if (value.length in 2..60 && value.none { it.isDigit() }) {
+                    candidates.add(value)
+                }
+                index = lower.indexOf(" to ", index + 4)
             }
         }
-        return null
+
+        return candidates
+            .filterNot { it.lowercase() in PAYEE_STOPWORDS }
+            .filterNot { it.lowercase().startsWith("view ") }
+            .maxByOrNull { it.length }
     }
 }
