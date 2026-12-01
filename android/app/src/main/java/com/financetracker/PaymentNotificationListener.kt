@@ -1,16 +1,27 @@
 package com.financetracker
 
 import android.app.Notification
+import android.os.Handler
+import android.os.Looper
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import java.util.UUID
 
+/// Watches payment confirmations. The payment app posts a notification after a
+/// successful payment; that notification is the trigger for the purpose popup.
+///
+/// Accessibility is intentionally not used: UPI apps refuse to complete a
+/// payment while a third-party accessibility service is enabled.
 class PaymentNotificationListener : NotificationListenerService() {
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var overlay: PurposeOverlay? = null
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val sbn = sbn ?: return
         val pkg = sbn.packageName ?: return
-        if (pkg !in PaymentAccessibilityService.TARGET_PACKAGES) return
+        if (pkg !in PaymentApps.TARGET_PACKAGES) return
 
         val extras = sbn.notification?.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
@@ -48,8 +59,10 @@ class PaymentNotificationListener : NotificationListenerService() {
                 now + 60_000,
                 PaymentStatus.PENDING,
             )
+            val payment: Payment
             if (pending != null) {
                 db.updateStatus(pending.clientId, PaymentStatus.COMPLETED)
+                payment = pending.copy(status = PaymentStatus.COMPLETED)
             } else {
                 val recent = db.findNear(
                     amount,
@@ -57,31 +70,53 @@ class PaymentNotificationListener : NotificationListenerService() {
                     now + 60_000,
                     PaymentStatus.COMPLETED,
                 )
-                if (recent == null) {
-                    db.insert(
-                        Payment(
-                            clientId = UUID.randomUUID().toString(),
-                            amountPaise = amount,
-                            payee = parsed.payee ?: "Payment",
-                            purpose = "",
-                            occurredAt = now,
-                            status = PaymentStatus.COMPLETED,
-                            source = sourceFor(pkg),
-                            synced = false,
-                        ),
-                    )
-                }
+                if (recent != null) return
+
+                payment = Payment(
+                    clientId = UUID.randomUUID().toString(),
+                    amountPaise = amount,
+                    payee = parsed.payee ?: "Unknown",
+                    purpose = "",
+                    occurredAt = now,
+                    status = PaymentStatus.COMPLETED,
+                    source = PaymentApps.sourceFor(pkg),
+                    synced = false,
+                )
+                db.insert(payment)
             }
             SyncManager.sync(this)
+            handler.post { promptPurpose(payment) }
         } finally {
             db.close()
         }
     }
 
-    private fun sourceFor(pkg: String): String = when (pkg) {
-        "com.google.android.apps.nbu.paisa.user" -> "gpay"
-        "com.phonepe.app" -> "phonepe"
-        "net.one97.paytm" -> "paytm"
-        else -> "android"
+    private fun promptPurpose(payment: Payment) {
+        if (payment.purpose.isNotBlank()) return
+        if (!Settings.canDrawOverlays(this)) return
+
+        val purposeOverlay = overlay ?: PurposeOverlay(this).also { overlay = it }
+        purposeOverlay.show(
+            amountPaise = payment.amountPaise,
+            payee = payment.payee,
+            onSave = { purpose -> savePurpose(payment.clientId, purpose) },
+            onSkip = {},
+        )
+    }
+
+    private fun savePurpose(clientId: String, purpose: String) {
+        val db = Db(this)
+        try {
+            db.updatePurpose(clientId, purpose)
+        } finally {
+            db.close()
+        }
+        SyncManager.sync(this)
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        overlay?.hide()
+        super.onDestroy()
     }
 }

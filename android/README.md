@@ -1,37 +1,43 @@
 # Finance Tracker (Android)
 
-A small, sideload-only Android app that watches **Google Pay / PhonePe / Paytm**,
-reads the payee and amount from the payment screen, asks **"what was this for?"**
-in a popup, and records the payment. When the payment succeeds, the
-notification listener marks it completed and syncs it to the Rust backend.
+A small, sideload-only Android app that watches **Google Pay / PhonePe / Paytm**
+notifications, records every successful payment, and asks **"what was this for?"**
+in a popup right after you pay. It syncs to the Rust backend.
 
 No Play Store, no root, no bank login. Personal use, open source.
+
+> **Why not read the payment screen?** UPI apps (GPay, PhonePe, Paytm, and most
+> bank apps) refuse to complete a payment while a third-party Accessibility
+> service is enabled, because it could authorize payments. Accessibility is
+> therefore not used at all. The app reads the payment confirmation notification
+> instead, which Android allows and UPI apps do not block.
 
 ## How it works
 
 ```
-GPay screen
-   │  AccessibilityService reads visible text (never PIN/password fields)
+You pay in GPay / PhonePe / Paytm
+   │  (no accessibility service is running)
    ▼
-PaymentParser → amount + payee
+NotificationListener: "You paid ₹450 to Sharma Store"
    │
-   ├── overlay: "₹450 to Sharma Store — purpose?" → saved (PENDING)
+   ▼
+PaymentParser → amount + payee → saved + synced to the backend
    │
-   └── NotificationListener: "You paid ₹450 to Sharma Store"
-            → marks COMPLETED → syncs to backend
+   ▼
+overlay: "₹450 to Sharma Store — what was this for?"
+   → Save → purpose syncs to the backend
 ```
 
-If a payment succeeds without a popup (app was killed, or GPay hid the screen),
-the notification still creates a completed record. You can tap it in the app to
-add the purpose later.
+If the notification is missing or the overlay is hidden, the payment is still
+recorded and synced. Tap it in the app to add the purpose later.
 
 ## Requirements
 
 - Android 8.0 (API 26) or newer.
 - Google Pay (India), PhonePe, or Paytm installed.
-- The backend from `../backend` running and reachable from the phone (same Wi-Fi,
-  or a server). The phone and PC must be on the same network for the default
-  `http://192.168.x.x:8090/api/v1` setup.
+- The backend from `../backend` running and reachable from the phone: either the
+  hosted `https://finance-tracker-api-samujal.fly.dev/api/v1`, or your PC on the
+  same Wi-Fi at `http://192.168.x.x:8090/api/v1`.
 
 ## Build the APK
 
@@ -88,14 +94,14 @@ Or copy the APK to the phone and install it, allowing **Install unknown apps**
 for your file manager/browser.
 
 1. Open **Finance Tracker**.
-2. Grant the permissions in order:
-   - **Accessibility** — Settings → Accessibility → Downloaded apps → Finance
-     Tracker → On.
-   - **Display over other apps** — allow.
-   - **Notification access** — allow.
+2. Grant these permissions:
+   - **Notification access** — Settings → Notifications → Device & app
+     notifications → Finance Tracker → allow. This is the one that records
+     payments.
+   - **Display over other apps** — allow. This draws the purpose popup.
    - **Battery unrestricted** — allow (important on Xiaomi/Samsung/Vivo/etc.).
-3. **Android 13+ only:** if Accessibility is greyed out, open **App info → ⋮ →
-   Allow restricted settings**, then enable Accessibility again.
+3. Do **not** enable Accessibility for this app. UPI apps will block payments if
+   you do.
 4. Tap **Preview the purpose popup**. If the ₹450 / Sharma Store card appears and
    the keyboard opens, overlays and input are working.
 5. Set **Backend URL**:
@@ -108,8 +114,9 @@ for your file manager/browser.
    (`FINANCE_DEVICE_TOKEN`). Save.
 7. Set your **Wallet balance** so payments can be subtracted. Do this once, or
    whenever you want to reset it.
-8. Open GPay, start a payment (payee + amount). The popup should appear before
-   you tap Pay.
+8. Open GPay and pay a small amount (₹1 is fine). **Complete the payment first.**
+   When the confirmation notification appears, the purpose popup opens. Enter
+   the purpose and save.
 
 ## HTTP vs HTTPS
 
@@ -139,32 +146,36 @@ the cleartext exception.
   apps → add Finance Tracker.
 - **Vivo/Oppo/Realme:** allow auto-start and background activity.
 
-Accessibility services are usually restarted by Android after a reboot; battery
+Notification listeners are usually restarted by Android after a reboot; battery
 optimisation is the main reason they get killed.
 
 ## Known limitations
 
-- It is screen scraping. A big GPay redesign can break the parser; the debug panel
-  at the bottom of the app shows exactly what was read, so fixing it is a small
-  change in `PaymentParser.kt`.
-- Some screens hide text (PIN, secure windows). The amount/payee screen is the
-  one we read; if GPay hides it, the notification fallback still records the
-  payment, but the popup may not appear.
-- Not publishable on the Play Store (Accessibility policy and GPay terms).
-  Sideload only.
+- The purpose is asked **after** payment, not before. UPI apps block payments
+  while a third-party accessibility service is enabled, so pre-payment screen
+  reading is not possible on an unrooted, sideloaded app.
+- It parses the payment app's notification. A wording change in GPay/PhonePe/
+  Paytm can break it; the debug panel at the bottom of the app shows the last
+  notification, so fixing it is a small change in `PaymentParser.kt`.
+- Some payment apps hide overlays on their success screen. The payment is still
+  recorded and synced; tap it in the app to add the purpose.
+- Not publishable on the Play Store. Sideload only.
 - The backend persists to `FINANCE_DATA_FILE` (default `finance-data.json`); the
   phone's local SQLite database is still the source of truth while offline.
-- One payment app at a time works best; all three packages are enabled in
-  `PaymentAccessibilityService.TARGET_PACKAGES`.
+- All three packages are watched (`PaymentApps.TARGET_PACKAGES`); normally only
+  one is installed.
 
 ## Privacy
 
-- The accessibility service is restricted to the three payment packages in
-  `accessibility_service_config.xml`; it ignores every other app.
-- PIN/password fields are skipped (`node.isPassword`).
-- Only the extracted amount and payee are stored, never raw screens.
-- The debug panel keeps the last captured screen locally in SharedPreferences;
-  it is not uploaded.
+- Only the payment confirmation notification from the three payment packages is
+  read (`PaymentApps.TARGET_PACKAGES`); every other app is ignored.
+- No accessibility service, so PIN screens and other apps' contents are never
+  readable by this app.
+- Only the extracted amount and payee are stored, never raw notifications.
+- The debug panel keeps the last notification locally in SharedPreferences; it
+  is not uploaded.
+- API calls are authenticated with the device token and sent over HTTPS when the
+  hosted backend is used.
 
 ## License
 

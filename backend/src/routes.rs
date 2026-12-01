@@ -304,10 +304,25 @@ pub async fn device_transaction(
 ) -> Result<Json<TransactionResponse>> {
     authorized(&headers)?;
 
-    if let Some(existing) = lock(&state.device_transactions)
-        .get(&req.client_id)
-        .cloned()
-    {
+    let existing = {
+        let device_transactions = lock(&state.device_transactions);
+        device_transactions.get(&req.client_id).cloned()
+    };
+
+    if let Some(mut existing) = existing {
+        // The Android app may sync the payment first and learn its purpose a
+        // moment later. Amounts and balance stay exactly as first recorded,
+        // but the reason is allowed to change so the purpose is not lost.
+        if existing.reason != req.reason {
+            existing.reason = req.reason.clone();
+            {
+                let mut transactions = lock(&state.transactions);
+                if let Some(stored) = transactions.iter_mut().find(|t| t.id == existing.id) {
+                    stored.reason = existing.reason.clone();
+                }
+            }
+            state.save();
+        }
         return Ok(Json(transaction_response(existing)));
     }
 

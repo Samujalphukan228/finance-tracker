@@ -21,7 +21,6 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var statusAccessibility: TextView
     private lateinit var statusOverlay: TextView
     private lateinit var statusNotifications: TextView
     private lateinit var statusBattery: TextView
@@ -39,7 +38,6 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         db = Db(this)
 
-        statusAccessibility = findViewById(R.id.statusAccessibility)
         statusOverlay = findViewById(R.id.statusOverlay)
         statusNotifications = findViewById(R.id.statusNotifications)
         statusBattery = findViewById(R.id.statusBattery)
@@ -53,9 +51,6 @@ class MainActivity : AppCompatActivity() {
         editBackend.setText(Prefs.backendUrl(this))
         editToken.setText(Prefs.token(this))
 
-        findViewById<Button>(R.id.btnAccessibility).setOnClickListener {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        }
         findViewById<Button>(R.id.btnOverlay).setOnClickListener {
             if (Settings.canDrawOverlays(this)) {
                 toast("Already allowed")
@@ -111,8 +106,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun refresh() {
         db.expirePending(System.currentTimeMillis() - 60 * 60 * 1000)
-        statusAccessibility.text =
-            "Accessibility: " + if (isAccessibilityEnabled()) "ON" else "OFF"
         statusOverlay.text =
             "Display over other apps: " + if (Settings.canDrawOverlays(this)) "ON" else "OFF"
         statusNotifications.text =
@@ -120,23 +113,29 @@ class MainActivity : AppCompatActivity() {
         statusBattery.text =
             "Battery unrestricted: " + if (isBatteryExempt()) "ON" else "OFF"
 
-        val screen = Prefs.lastScreen(this)
-        lastScreen.text = if (screen.isBlank()) {
-            "No screen captured yet."
+        val notification = Prefs.lastNotification(this)
+        lastScreen.text = if (notification.isBlank()) {
+            "No payment notification captured yet."
         } else {
-            screen
+            notification
         }
 
-        val parsed = PaymentParser.parseScreen(
-            screen.split(" | ").filter { it.isNotBlank() },
-        )
-        lastParsed.text = if (parsed == null) {
-            "Parser: no payment detected in the last screen."
-        } else {
-            val amount = BigDecimal(parsed.amountPaise)
-                .movePointLeft(2)
-                .toPlainString()
-            "Parser: ₹$amount → ${parsed.payee}"
+        val parsed = PaymentParser.parseNotification(notification, null, null)
+        lastParsed.text = when {
+            notification.isBlank() -> "Parser: waiting for a payment notification."
+            parsed == null -> "Parser: no payment notification captured yet."
+            parsed.amountPaise == null -> "Parser: notification seen, no amount recognised."
+            else -> {
+                val amount = BigDecimal(parsed.amountPaise)
+                    .movePointLeft(2)
+                    .toPlainString()
+                val state = when {
+                    parsed.failed -> "failed"
+                    parsed.success -> "success"
+                    else -> "ignored"
+                }
+                "Parser: ₹$amount → ${parsed.payee ?: "unknown payee"} ($state)"
+            }
         }
 
         renderPayments()
@@ -148,7 +147,7 @@ class MainActivity : AppCompatActivity() {
         if (payments.isEmpty()) {
             paymentsContainer.addView(
                 TextView(this).apply {
-                    text = "No payments yet. Open GPay and the popup will appear."
+                    text = "No payments yet. Pay with GPay/PhonePe and the purpose popup appears right after."
                     setPadding(0, 12, 0, 12)
                     setTextColor(0xFF667085.toInt())
                 },
@@ -209,7 +208,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val overlay = previewOverlay ?: PurposeOverlay(this).also { previewOverlay = it }
-        toast("Preview: this is the popup GPay will trigger")
+        toast("Preview: this is the popup shown after a payment")
         overlay.show(
             amountPaise = 45_000,
             payee = "Sharma Store",
@@ -235,15 +234,6 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {
             startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         }
-    }
-
-    private fun isAccessibilityEnabled(): Boolean {
-        val enabled = Settings.Secure.getString(
-            contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
-        ) ?: return false
-        val expected = "$packageName/${PaymentAccessibilityService::class.java.name}"
-        return enabled.contains(expected)
     }
 
     private fun isNotificationListenerEnabled(): Boolean {

@@ -22,7 +22,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Watches your payment app, records each payment, and asks what it was for."
+            android:text="Records each UPI payment from the payment app's notification and asks what it was for right after you pay."
             android:textColor="#667085"
             android:textSize="14sp" />
 
@@ -34,20 +34,6 @@
             android:textColor="#101828"
             android:textSize="16sp"
             android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/statusAccessibility"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="Accessibility: checking…"
-            android:textColor="#344054" />
-
-        <Button
-            android:id="@+id/btnAccessibility"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Open accessibility settings" />
 
         <TextView
             android:id="@+id/statusOverlay"
@@ -97,7 +83,7 @@
             android:layout_marginTop="10dp"
             android:background="#FFF4E5"
             android:padding="10dp"
-            android:text="Android 13+: if Accessibility is greyed out, open App info → ⋮ → Allow restricted settings, then try again."
+            android:text="Accessibility is not used on purpose: GPay, PhonePe, Paytm and most bank apps block payments while an unverified accessibility service is enabled. This app reads only the payment notification after you pay."
             android:textColor="#7A4F01"
             android:textSize="12sp" />
 
@@ -200,7 +186,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="Debug: last captured screen"
+            android:text="Debug: last payment notification"
             android:textColor="#101828"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -210,7 +196,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Parser: waiting for a payment screen."
+            android:text="Parser: waiting for a payment notification."
             android:textColor="#155EEF"
             android:textSize="13sp" />
 
@@ -221,7 +207,7 @@
             android:layout_marginTop="4dp"
             android:background="#FFFFFF"
             android:padding="10dp"
-            android:text="No screen captured yet."
+            android:text="No payment notification captured yet."
             android:textColor="#475467"
             android:textIsSelectable="true"
             android:textSize="12sp" />

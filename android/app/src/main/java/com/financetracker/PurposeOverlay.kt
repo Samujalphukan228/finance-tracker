@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
@@ -20,6 +22,8 @@ class PurposeOverlay(private val context: Context) {
 
     private val windowManager =
         context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+    private val handler = Handler(Looper.getMainLooper())
+    private val autoHide = Runnable { hide() }
     private var root: View? = null
 
     var isShowing: Boolean = false
@@ -46,13 +50,19 @@ class PurposeOverlay(private val context: Context) {
         }
 
         val title = TextView(context).apply {
-            text = "Payment detected"
+            text = "Payment recorded"
             textSize = 13f
             setTextColor(Color.parseColor("#667085"))
         }
 
+        val target = if (payee.isBlank() || payee.equals("Unknown", ignoreCase = true)) {
+            ""
+        } else {
+            " to $payee"
+        }
+
         val headline = TextView(context).apply {
-            text = "₹$amount to $payee"
+            text = "₹$amount$target"
             textSize = 20f
             setTextColor(Color.parseColor("#101828"))
             setPadding(0, dp(6), 0, dp(10))
@@ -161,6 +171,8 @@ class PurposeOverlay(private val context: Context) {
 
         root = container
         isShowing = true
+        handler.removeCallbacks(autoHide)
+        handler.postDelayed(autoHide, 90_000)
         input.requestFocus()
         input.postDelayed({
             val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE)
@@ -170,6 +182,7 @@ class PurposeOverlay(private val context: Context) {
     }
 
     fun hide() {
+        handler.removeCallbacks(autoHide)
         val view = root ?: return
         try {
             windowManager.removeView(view)

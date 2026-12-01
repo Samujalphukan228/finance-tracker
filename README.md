@@ -6,8 +6,9 @@ A minimal personal finance app:
   expense tracking, payment initiation, and an idempotent Google Pay webhook.
 - **Frontend** (`frontend/`) — React + Vite UI for login, balance, expenses, and a
   Google Pay flow with a confirmation popup.
-- **Android app** (`android/`) — sideloadable app that watches GPay/PhonePe/Paytm,
-  asks what the payment was for, and syncs it to the backend automatically.
+- **Android app** (`android/`) — sideloadable app that watches GPay/PhonePe/Paytm
+  payment notifications, asks what the payment was for right after you pay, and
+  syncs it to the backend automatically.
 
 ## Run it
 
@@ -65,21 +66,23 @@ The APK is sideloaded, not published. Full setup is in
 1. Build with `cd android && ./build.sh` (uses the local toolchain), via GitHub
    Actions (`.github/workflows/android.yml`), or open `android/` in Android Studio.
 2. Install `app-debug.apk`.
-3. Grant Accessibility, Display-over-other-apps, and Notification access.
+3. Grant **Notification access**, **Display over other apps**, and
+   **Battery unrestricted**. Do **not** enable Accessibility: UPI apps block
+   payments while an unverified accessibility service is running.
 4. In the app, set:
    - **Backend URL** — `http://<your-PC-LAN-IP>:8090/api/v1`, or
      `https://finance-tracker-api-samujal.fly.dev/api/v1` after deploying
    - **Device token** — the value of `FINANCE_DEVICE_TOKEN` in `backend/.env`
    - **Wallet balance** — e.g. `5000`
-5. Open GPay, enter a payee and amount. Before you tap Pay, the app shows:
+5. Pay with GPay/PhonePe. **Complete the payment first.** The confirmation
+   notification then opens the purpose popup:
 
    > ₹450 to Sharma Store — what was this for?
 
-6. Type the purpose (or tap a chip), save, and pay. The payment notification marks
-   it completed and syncs it.
+6. Type the purpose (or tap a chip) and save. It is recorded and synced.
 
-If the popup does not appear on your phone (GPay hid the screen), the notification
-listener still records the payment; open the app to add the purpose.
+If the popup does not appear (for example, the payment app hides overlays), the
+payment is still recorded from the notification; open the app to add the purpose.
 
 ## Hosting it (so the phone works anywhere)
 
