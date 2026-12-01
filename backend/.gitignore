@@ -1,0 +1,5 @@
+target/
+.env
+*.log
+finance-data.json
+finance-data.json.tmp

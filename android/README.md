@@ -1,0 +1,131 @@
+# Finance Tracker (Android)
+
+A small, sideload-only Android app that watches **Google Pay / PhonePe / Paytm**,
+reads the payee and amount from the payment screen, asks **"what was this for?"**
+in a popup, and records the payment. When the payment succeeds, the
+notification listener marks it completed and syncs it to the Rust backend.
+
+No Play Store, no root, no bank login. Personal use, open source.
+
+## How it works
+
+```
+GPay screen
+   │  AccessibilityService reads visible text (never PIN/password fields)
+   ▼
+PaymentParser → amount + payee
+   │
+   ├── overlay: "₹450 to Sharma Store — purpose?" → saved (PENDING)
+   │
+   └── NotificationListener: "You paid ₹450 to Sharma Store"
+            → marks COMPLETED → syncs to backend
+```
+
+If a payment succeeds without a popup (app was killed, or GPay hid the screen),
+the notification still creates a completed record. You can tap it in the app to
+add the purpose later.
+
+## Requirements
+
+- Android 8.0 (API 26) or newer.
+- Google Pay (India), PhonePe, or Paytm installed.
+- The backend from `../backend` running and reachable from the phone (same Wi-Fi,
+  or a server). The phone and PC must be on the same network for the default
+  `http://192.168.x.x:8090/api/v1` setup.
+
+## Build the APK
+
+### Option A — GitHub Actions (no Android Studio)
+
+Push the repo to GitHub. The workflow at
+`../.github/workflows/android.yml` builds a debug APK on every push and uploads
+it as an artifact:
+
+1. GitHub → **Actions** → **Build Android APK** → latest run.
+2. Download **finance-tracker-debug-apk**.
+3. Install `app-debug.apk` on the phone.
+
+### Option B — Android Studio
+
+1. Open the `android/` folder in Android Studio.
+2. Let it sync.
+3. Run on your phone (USB debugging) or **Build → Build APK(s)**.
+
+### Option C — command line
+
+```bash
+export ANDROID_HOME="$HOME/.local/share/finance-build/android-sdk"
+export JAVA_HOME="$HOME/.local/share/finance-build/jdk"
+cd android
+../.tools/gradle-8.7/bin/gradle assembleDebug
+```
+
+The APK ends up at `app/build/outputs/apk/debug/app-debug.apk`.
+
+## Install and set up
+
+1. Copy the APK to the phone and install it. Allow **Install unknown apps** for
+   your file manager/browser.
+2. Open **Finance Tracker**.
+3. Grant the permissions in order:
+   - **Accessibility** — Settings → Accessibility → Downloaded apps → Finance
+     Tracker → On.
+   - **Display over other apps** — allow.
+   - **Notification access** — allow.
+   - **Battery unrestricted** — allow (important on Xiaomi/Samsung/Vivo/etc.).
+4. **Android 13+ only:** if Accessibility is greyed out, open **App info → ⋮ →
+   Allow restricted settings**, then enable Accessibility again.
+5. Set **Backend URL**, for example `http://192.168.1.10:8090/api/v1`
+   (find your PC's LAN IP; the backend listens on `0.0.0.0:8090`).
+6. Paste the **Device token** from `../backend/.env`
+   (`FINANCE_DEVICE_TOKEN`). Save.
+7. Set your **Wallet balance** so payments can be subtracted. Do this once, or
+   whenever you want to reset it.
+8. Open GPay, start a payment (payee + amount). The popup should appear before
+   you tap Pay.
+
+## HTTP vs HTTPS
+
+The app allows cleartext HTTP for LAN testing
+(`app/src/main/res/xml/network_security_config.xml`). That is fine on your own
+Wi-Fi. If you expose the backend to the internet, put it behind HTTPS and remove
+the cleartext exception.
+
+## Phone quirks
+
+- **Xiaomi/Redmi (MIUI):** enable Autostart, set battery saver to "No
+  restrictions", and lock the app in Recents.
+- **Samsung:** Settings → Battery → Background usage limits → never sleeping
+  apps → add Finance Tracker.
+- **Vivo/Oppo/Realme:** allow auto-start and background activity.
+
+Accessibility services are usually restarted by Android after a reboot; battery
+optimisation is the main reason they get killed.
+
+## Known limitations
+
+- It is screen scraping. A big GPay redesign can break the parser; the debug panel
+  at the bottom of the app shows exactly what was read, so fixing it is a small
+  change in `PaymentParser.kt`.
+- Some screens hide text (PIN, secure windows). The amount/payee screen is the
+  one we read; if GPay hides it, the notification fallback still records the
+  payment, but the popup may not appear.
+- Not publishable on the Play Store (Accessibility policy and GPay terms).
+  Sideload only.
+- The backend persists to `FINANCE_DATA_FILE` (default `finance-data.json`); the
+  phone's local SQLite database is still the source of truth while offline.
+- One payment app at a time works best; all three packages are enabled in
+  `PaymentAccessibilityService.TARGET_PACKAGES`.
+
+## Privacy
+
+- The accessibility service is restricted to the three payment packages in
+  `accessibility_service_config.xml`; it ignores every other app.
+- PIN/password fields are skipped (`node.isPassword`).
+- Only the extracted amount and payee are stored, never raw screens.
+- The debug panel keeps the last captured screen locally in SharedPreferences;
+  it is not uploaded.
+
+## License
+
+MIT — see `../LICENSE`.

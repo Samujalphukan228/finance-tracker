@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Personal use: the app talks to the backend over your LAN (http).
+         Switch to HTTPS and remove this when deploying publicly. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

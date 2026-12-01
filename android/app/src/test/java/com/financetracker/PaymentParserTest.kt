@@ -1,0 +1,61 @@
+package com.financetracker
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class PaymentParserTest {
+
+    @Test
+    fun parsesRupeeAmount() {
+        assertEquals(45000L, PaymentParser.parseAmountPaise("₹450"))
+    }
+
+    @Test
+    fun parsesCommaAndDecimals() {
+        assertEquals(123450L, PaymentParser.parseAmountPaise("Rs. 1,234.50"))
+    }
+
+    @Test
+    fun parsesScreen() {
+        val parsed = PaymentParser.parseScreen(
+            listOf("Pay", "₹450", "To Sharma Store"),
+        )
+        assertNotNull(parsed)
+        assertEquals(45000L, parsed!!.amountPaise)
+        assertEquals("Sharma Store", parsed.payee)
+    }
+
+    @Test
+    fun ignoresSuccessScreen() {
+        assertNull(
+            PaymentParser.parseScreen(listOf("Paid ₹450 to Sharma Store")),
+        )
+    }
+
+    @Test
+    fun parsesSuccessNotification() {
+        val notification = PaymentParser.parseNotification(
+            "Google Pay",
+            "You paid ₹450 to Sharma Store",
+            null,
+        )
+        assertNotNull(notification)
+        assertEquals(45000L, notification!!.amountPaise)
+        assertEquals(true, notification.success)
+        assertEquals("Sharma Store", notification.payee)
+    }
+
+    @Test
+    fun parsesFailedNotification() {
+        val notification = PaymentParser.parseNotification(
+            "Google Pay",
+            "Payment of ₹450 to Sharma Store failed",
+            null,
+        )
+        assertNotNull(notification)
+        assertEquals(true, notification!!.failed)
+        assertEquals(false, notification.success)
+    }
+}
