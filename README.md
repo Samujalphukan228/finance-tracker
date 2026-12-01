@@ -68,7 +68,7 @@ The APK is sideloaded, not published. Full setup is in
 3. Grant Accessibility, Display-over-other-apps, and Notification access.
 4. In the app, set:
    - **Backend URL** — `http://<your-PC-LAN-IP>:8090/api/v1`, or
-     `https://<app>.fly.dev/api/v1` after deploying
+     `https://finance-tracker-api-samujal.fly.dev/api/v1` after deploying
    - **Device token** — the value of `FINANCE_DEVICE_TOKEN` in `backend/.env`
    - **Wallet balance** — e.g. `5000`
 5. Open GPay, enter a payee and amount. Before you tap Pay, the app shows:
@@ -92,7 +92,7 @@ and a volume mounted at `/data`.
 cd backend
 fly auth signup                       # or: fly auth login
 # edit `app` in fly.toml to a unique name first
-fly volumes create finance_data --region bom --size 1
+fly volumes create finance_data --region sin --size 1
 fly secrets set \
   FINANCE_USER_EMAIL=admin@finance.com \
   FINANCE_USER_PASSWORD='...' \
@@ -102,7 +102,7 @@ fly secrets set \
 fly deploy
 ```
 
-The API is then at `https://<app>.fly.dev/api/v1`. Use that URL in the Android
+The API is then at `https://finance-tracker-api-samujal.fly.dev/api/v1`. Use that URL in the Android
 app and for the web build. Full details (logs, backups, costs) are in
 [`backend/README.md`](backend/README.md#deploy-to-flyio).
 
@@ -111,7 +111,7 @@ Netlify, GitHub Pages, or any web server:
 
 ```bash
 cd frontend
-VITE_API_URL=https://<app>.fly.dev/api/v1 npm run build
+VITE_API_URL=https://finance-tracker-api-samujal.fly.dev/api/v1 npm run build
 ```
 
 CORS is permissive, and the API token protects the data, so a static host is fine.

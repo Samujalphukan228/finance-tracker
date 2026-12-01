@@ -123,7 +123,9 @@ keeps `.env` and local state out of the image.
 ## Deploy to Fly.io
 
 `fly.toml` is included: 256 MB shared machine, HTTPS, health check on `/health`,
-and a `finance_data` volume mounted at `/data`.
+and a `finance_data` volume mounted at `/data`. It currently deploys as
+`finance-tracker-api-samujal` in the Singapore (`sin`) region — change `app` in
+`fly.toml` if you fork this repo.
 
 ```bash
 # one-time
@@ -133,7 +135,7 @@ fly auth signup          # or: fly auth login
 cd backend
 # 1. Change `app` in fly.toml to a globally unique name, e.g. finance-yourname
 # 2. Create the volume in the same region
-fly volumes create finance_data --region bom --size 1
+fly volumes create finance_data --region sin --size 1
 
 # 3. Set secrets (never commit these)
 fly secrets set \
@@ -148,7 +150,7 @@ fly deploy
 fly open /health
 ```
 
-The API is then at `https://<app>.fly.dev/api/v1`. Point the frontend
+The API is then at `https://finance-tracker-api-samujal.fly.dev/api/v1`. Point the frontend
 (`VITE_API_URL`) and the Android app's **Backend URL** at it. State survives
 deploys because `FINANCE_DATA_FILE=/data/finance-data.json` is on the volume.
 

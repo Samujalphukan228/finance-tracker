@@ -100,7 +100,7 @@ for your file manager/browser.
    the keyboard opens, overlays and input are working.
 5. Set **Backend URL**:
    - local: `http://192.168.1.10:8090/api/v1`
-   - hosted: `https://<app>.fly.dev/api/v1`
+   - hosted: `https://finance-tracker-api-samujal.fly.dev/api/v1`
 
    Find your PC's LAN IP with `hostname -I`; the backend listens on
    `0.0.0.0:8090`.
