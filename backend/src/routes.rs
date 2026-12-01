@@ -51,6 +51,70 @@ fn constant_time_eq(a: &[u8], b: &[u8]) -> bool {
     diff == 0
 }
 
+fn env_value(key: &str) -> String {
+    env::var(key).unwrap_or_default().trim().to_string()
+}
+
+fn matches_token(provided: &str, expected: &str) -> bool {
+    !expected.is_empty() && constant_time_eq(provided.as_bytes(), expected.as_bytes())
+}
+
+fn authorization_bearer(headers: &HeaderMap) -> &str {
+    headers
+        .get("authorization")
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .unwrap_or_default()
+}
+
+fn header_value<'a>(headers: &'a HeaderMap, name: &str) -> &'a str {
+    headers
+        .get(name)
+        .and_then(|value| value.to_str().ok())
+        .unwrap_or_default()
+}
+
+/// Every `/api/v1` call (except login and health) must prove it belongs to this
+/// installation. The web UI sends `Authorization: Bearer <FINANCE_API_TOKEN>`;
+/// the Android app sends `X-Device-Token: <FINANCE_DEVICE_TOKEN>`.
+///
+/// When both tokens are unset (local development) the check is disabled.
+fn authorized(headers: &HeaderMap) -> Result<()> {
+    let api_token = env_value("FINANCE_API_TOKEN");
+    let device_token = env_value("FINANCE_DEVICE_TOKEN");
+    if api_token.is_empty() && device_token.is_empty() {
+        return Ok(());
+    }
+
+    if matches_token(authorization_bearer(headers), &api_token)
+        || matches_token(header_value(headers, "x-device-token"), &device_token)
+    {
+        Ok(())
+    } else {
+        Err(AppError::unauthorized("missing or invalid credentials"))
+    }
+}
+
+/// Webhooks may come from Google Pay rather than a logged-in user. Prefer a
+/// dedicated shared secret; fall back to normal API auth for the demo frontend.
+fn webhook_authorized(headers: &HeaderMap) -> Result<()> {
+    let secret = env_value("FINANCE_WEBHOOK_SECRET");
+    if secret.is_empty() {
+        return authorized(headers);
+    }
+
+    if matches_token(header_value(headers, "x-webhook-secret"), &secret) {
+        return Ok(());
+    }
+
+    let api_token = env_value("FINANCE_API_TOKEN");
+    if matches_token(authorization_bearer(headers), &api_token) {
+        return Ok(());
+    }
+
+    Err(AppError::unauthorized("missing or invalid webhook secret"))
+}
+
 pub async fn login(Json(req): Json<LoginRequest>) -> Result<Json<LoginResponse>> {
     let env_email = env::var("FINANCE_USER_EMAIL").unwrap_or_default();
     let env_password = env::var("FINANCE_USER_PASSWORD").unwrap_or_default();
@@ -62,7 +126,15 @@ pub async fn login(Json(req): Json<LoginRequest>) -> Result<Json<LoginResponse>>
         return Err(AppError::unauthorized("invalid email or password"));
     }
 
-    let token = uuid::Uuid::new_v4().to_string();
+    // The web UI uses this token as its bearer credential. When a shared API
+    // token is configured, hand it out instead of a throwaway UUID so the
+    // session survives backend restarts.
+    let api_token = env_value("FINANCE_API_TOKEN");
+    let token = if api_token.is_empty() {
+        uuid::Uuid::new_v4().to_string()
+    } else {
+        api_token
+    };
 
     Ok(Json(LoginResponse {
         email: req.email,
@@ -183,8 +255,10 @@ fn apply_transaction(
 
 pub async fn initialize_wallet(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<InitializeWalletRequest>,
 ) -> Result<Json<WalletResponse>> {
+    authorized(&headers)?;
     {
         let mut wallet = lock(&state.wallet);
         wallet.balance = req.amount;
@@ -197,7 +271,11 @@ pub async fn initialize_wallet(
     }))
 }
 
-pub async fn get_wallet(State(state): State<AppState>) -> Result<Json<WalletResponse>> {
+pub async fn get_wallet(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<WalletResponse>> {
+    authorized(&headers)?;
     let wallet = lock(&state.wallet);
     Ok(Json(WalletResponse {
         balance: decimal_to_f64(wallet.balance),
@@ -206,32 +284,14 @@ pub async fn get_wallet(State(state): State<AppState>) -> Result<Json<WalletResp
 
 pub async fn create_transaction(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<CreateTransactionRequest>,
 ) -> Result<(StatusCode, Json<TransactionResponse>)> {
+    authorized(&headers)?;
     let transaction = apply_transaction(&state, req.amount, req.date, req.reason)?;
     state.save();
 
     Ok((StatusCode::OK, Json(transaction_response(transaction))))
-}
-
-/// Auth for the Android app. When `FINANCE_DEVICE_TOKEN` is set, requests
-/// must carry a matching `X-Device-Token` header.
-fn device_authorized(headers: &HeaderMap) -> Result<()> {
-    let expected = env::var("FINANCE_DEVICE_TOKEN").unwrap_or_default();
-    if expected.is_empty() {
-        return Ok(());
-    }
-
-    let provided = headers
-        .get("x-device-token")
-        .and_then(|value| value.to_str().ok())
-        .unwrap_or_default();
-
-    if constant_time_eq(provided.as_bytes(), expected.as_bytes()) {
-        Ok(())
-    } else {
-        Err(AppError::unauthorized("invalid device token"))
-    }
 }
 
 /// Idempotent endpoint used by the Android app. The `client_id` is generated
@@ -242,7 +302,7 @@ pub async fn device_transaction(
     headers: HeaderMap,
     Json(req): Json<DeviceTransactionRequest>,
 ) -> Result<Json<TransactionResponse>> {
-    device_authorized(&headers)?;
+    authorized(&headers)?;
 
     if let Some(existing) = lock(&state.device_transactions)
         .get(&req.client_id)
@@ -260,7 +320,9 @@ pub async fn device_transaction(
 
 pub async fn list_transactions(
     State(state): State<AppState>,
+    headers: HeaderMap,
 ) -> Result<Json<Vec<TransactionResponse>>> {
+    authorized(&headers)?;
     let transactions = lock(&state.transactions);
     let response: Vec<TransactionResponse> = transactions
         .iter()
@@ -277,8 +339,10 @@ pub async fn list_transactions(
 
 pub async fn initiate_payment(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(req): Json<InitiatePaymentRequest>,
 ) -> Result<Json<PaymentResponse>> {
+    authorized(&headers)?;
     let payment = Payment {
         id: uuid::Uuid::new_v4().to_string(),
         amount: req.amount,
@@ -300,8 +364,10 @@ pub async fn initiate_payment(
 
 pub async fn payment_webhook(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(payload): Json<PaymentWebhookRequest>,
 ) -> Result<Json<PaymentWebhookResponse>> {
+    webhook_authorized(&headers)?;
     let event_key = payload
         .transaction_id
         .clone()

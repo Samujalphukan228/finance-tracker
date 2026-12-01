@@ -20,6 +20,8 @@ object ApiClient {
             readTimeout = 10_000
             doOutput = true
             setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            val token = Prefs.token(context)
+            if (token.isNotEmpty()) setRequestProperty("X-Device-Token", token)
         }
         return try {
             connection.outputStream.use {

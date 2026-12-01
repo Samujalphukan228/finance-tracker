@@ -98,8 +98,12 @@ for your file manager/browser.
    Allow restricted settings**, then enable Accessibility again.
 4. Tap **Preview the purpose popup**. If the ₹450 / Sharma Store card appears and
    the keyboard opens, overlays and input are working.
-5. Set **Backend URL**, for example `http://192.168.1.10:8090/api/v1`
-   (find your PC's LAN IP; the backend listens on `0.0.0.0:8090`).
+5. Set **Backend URL**:
+   - local: `http://192.168.1.10:8090/api/v1`
+   - hosted: `https://<app>.fly.dev/api/v1`
+
+   Find your PC's LAN IP with `hostname -I`; the backend listens on
+   `0.0.0.0:8090`.
 6. Paste the **Device token** from `../backend/.env`
    (`FINANCE_DEVICE_TOKEN`). Save.
 7. Set your **Wallet balance** so payments can be subtracted. Do this once, or

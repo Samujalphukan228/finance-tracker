@@ -14,6 +14,7 @@ const PASSWORD = process.env.SMOKE_PASSWORD || 'SuperSecret123!';
 
 let passed = 0;
 let failed = 0;
+let authToken = process.env.SMOKE_TOKEN || '';
 
 function check(name, condition, detail = '') {
   if (condition) {
@@ -25,12 +26,17 @@ function check(name, condition, detail = '') {
   }
 }
 
-async function call(path, { method = 'GET', body, expect } = {}) {
+async function call(path, { method = 'GET', body, expect, auth = true } = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (auth && authToken) {
+    headers.Authorization = `Bearer ${authToken}`;
+  }
+
   let res;
   try {
     res = await fetch(`${API}${path}`, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(10000),
     });
@@ -70,6 +76,12 @@ async function main() {
     expect: 200,
   });
   check('login returns a token', typeof login.data?.token === 'string' && login.data.token.length > 0);
+  authToken = login.data?.token || '';
+
+  if (process.env.SMOKE_EXPECT_AUTH === '1') {
+    const denied = await call('/wallet', { auth: false });
+    check('protected route rejects missing token', denied.status === 401, `status ${denied.status}`);
+  }
 
   console.log('\nWallet');
   const init = await call('/wallet', {

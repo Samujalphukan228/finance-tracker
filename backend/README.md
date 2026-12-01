@@ -11,8 +11,13 @@ Production-ready Axum + Rust backend for the finance service.
 
 ## Endpoints
 
-- `GET /health` -> `200 OK` with `{"status":"ok"}`
-- `POST /api/v1/auth/login` -> body `{"email": "...", "password": "..."}`
+All endpoints except `GET /health` and `POST /api/v1/auth/login` require
+`Authorization: Bearer <FINANCE_API_TOKEN>` or `X-Device-Token:
+<FINANCE_DEVICE_TOKEN>` once those variables are set (empty disables the check
+for local development).
+
+- `GET /health` -> `200 OK` with `{"status":"ok"}` (public)
+- `POST /api/v1/auth/login` -> body `{"email": "...", "password": "..."}` (public; returns the API token)
 - `POST /api/v1/wallet` -> body `{"amount": 1000}` (initialize/set total balance)
 - `GET /api/v1/wallet` -> current balance
 - `POST /api/v1/transactions` -> body `{"amount": 25.5, "date": "2026-12-02", "reason": "Groceries"}`
@@ -39,6 +44,10 @@ Production-ready Axum + Rust backend for the finance service.
 aliases accepted). Duplicate events (same `transaction_id`/`payment_id`) are
 ignored, and a matching initiated payment is marked `completed`.
 
+When `FINANCE_WEBHOOK_SECRET` is set, callers must send
+`X-Webhook-Secret: <secret>` (the logged-in frontend may use its bearer token
+instead). Leave it empty only for local development.
+
 ## Environment variables
 
 | Variable | Default | Description |
@@ -47,7 +56,9 @@ ignored, and a matching initiated payment is marked `completed`.
 | `RUST_LOG` | `info` | Log level filter |
 | `FINANCE_USER_EMAIL` | - | Email checked during login |
 | `FINANCE_USER_PASSWORD` | - | Password checked during login |
-| `FINANCE_DEVICE_TOKEN` | - | Shared token required by the Android app (`X-Device-Token`); empty disables the check |
+| `FINANCE_DEVICE_TOKEN` | - | Shared token for the Android app (`X-Device-Token`); empty disables device auth |
+| `FINANCE_API_TOKEN` | - | Shared token for the web UI/API (`Authorization: Bearer`); empty disables API auth |
+| `FINANCE_WEBHOOK_SECRET` | - | Secret for `/webhooks/payments` (`X-Webhook-Secret`); empty falls back to API auth |
 | `FINANCE_DATA_FILE` | `finance-data.json` | Where wallet, transactions, payments, and dedup state are stored |
 
 ## Android device sync
@@ -77,9 +88,15 @@ error and starts fresh rather than refusing to boot.
 
 ## Auth
 
-Basic login only (no register endpoint). Credentials are read from the
-environment (`FINANCE_USER_EMAIL` / `FINANCE_USER_PASSWORD`) and validated
-against the submitted credentials using a constant-time comparison.
+Login is checked against `FINANCE_USER_EMAIL` / `FINANCE_USER_PASSWORD` with a
+constant-time comparison. On success it returns `FINANCE_API_TOKEN`, which the
+web UI sends as `Authorization: Bearer ...` on every request.
+
+The Android app does not use login; it sends `X-Device-Token` with
+`FINANCE_DEVICE_TOKEN`. Either credential is accepted on every protected route.
+
+Leave both tokens empty only on a trusted network — with them empty the API is
+open, as before.
 
 ## Run
 
@@ -93,8 +110,58 @@ Set the port via `PORT` (default `8090`) and log verbosity via `RUST_LOG` (defau
 
 ```bash
 docker build -t finance-backend .
-docker run -p 8090:8090 finance-backend
+docker run -d --name finance-backend -p 8090:8090 \
+  --env-file .env \
+  -e FINANCE_DATA_FILE=/data/finance-data.json \
+  -v "$PWD/data:/data" \
+  finance-backend
 ```
+
+The volume keeps `finance-data.json` across container restarts. `.dockerignore`
+keeps `.env` and local state out of the image.
+
+## Deploy to Fly.io
+
+`fly.toml` is included: 256 MB shared machine, HTTPS, health check on `/health`,
+and a `finance_data` volume mounted at `/data`.
+
+```bash
+# one-time
+curl -L https://fly.io/install.sh | sh
+fly auth signup          # or: fly auth login
+
+cd backend
+# 1. Change `app` in fly.toml to a globally unique name, e.g. finance-yourname
+# 2. Create the volume in the same region
+fly volumes create finance_data --region bom --size 1
+
+# 3. Set secrets (never commit these)
+fly secrets set \
+  FINANCE_USER_EMAIL=admin@finance.com \
+  FINANCE_USER_PASSWORD='change-me' \
+  FINANCE_API_TOKEN='change-me' \
+  FINANCE_DEVICE_TOKEN='change-me' \
+  FINANCE_WEBHOOK_SECRET='change-me'
+
+# 4. Deploy
+fly deploy
+fly open /health
+```
+
+The API is then at `https://<app>.fly.dev/api/v1`. Point the frontend
+(`VITE_API_URL`) and the Android app's **Backend URL** at it. State survives
+deploys because `FINANCE_DATA_FILE=/data/finance-data.json` is on the volume.
+
+Useful commands:
+
+```bash
+fly logs
+fly status
+fly ssh console -C "cat /data/finance-data.json" > backup.json
+```
+
+A shared-cpu-1x/256 MB machine plus a 1 GB volume costs a few dollars a month;
+`auto_stop_machines` stops it while idle.
 
 ## Production notes
 

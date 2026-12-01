@@ -21,11 +21,24 @@ export default function App() {
   }, []);
 
   const logout = () => {
+    api.logout();
     localStorage.removeItem(TOKEN_KEY);
     localStorage.removeItem(EMAIL_KEY);
     setToken('');
     setEmail('');
   };
+
+  useEffect(() => {
+    const onExpired = () => {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(EMAIL_KEY);
+      setToken('');
+      setEmail('');
+      flash('error', 'Session expired — please sign in again');
+    };
+    window.addEventListener('finance:session-expired', onExpired);
+    return () => window.removeEventListener('finance:session-expired', onExpired);
+  }, [flash]);
 
   if (!token) {
     return (

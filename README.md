@@ -30,9 +30,15 @@ the file is found) and listens on `PORT` (default `8090`).
 PORT=8090
 FINANCE_USER_EMAIL=admin@finance.com
 FINANCE_USER_PASSWORD=SuperSecret123!
+FINANCE_API_TOKEN=<random token for the web UI/API>
 FINANCE_DEVICE_TOKEN=<random token for the Android app>
+FINANCE_WEBHOOK_SECRET=<random secret for payment webhooks>
 FINANCE_DATA_FILE=finance-data.json
 ```
+
+All API routes except `/health` and `/auth/login` require either
+`Authorization: Bearer $FINANCE_API_TOKEN` (web UI) or `X-Device-Token:
+$FINANCE_DEVICE_TOKEN` (Android). Leave both empty only on a trusted network.
 
 ### 2. Frontend
 
@@ -61,7 +67,8 @@ The APK is sideloaded, not published. Full setup is in
 2. Install `app-debug.apk`.
 3. Grant Accessibility, Display-over-other-apps, and Notification access.
 4. In the app, set:
-   - **Backend URL** — `http://<your-PC-LAN-IP>:8090/api/v1`
+   - **Backend URL** — `http://<your-PC-LAN-IP>:8090/api/v1`, or
+     `https://<app>.fly.dev/api/v1` after deploying
    - **Device token** — the value of `FINANCE_DEVICE_TOKEN` in `backend/.env`
    - **Wallet balance** — e.g. `5000`
 5. Open GPay, enter a payee and amount. Before you tap Pay, the app shows:
@@ -73,6 +80,41 @@ The APK is sideloaded, not published. Full setup is in
 
 If the popup does not appear on your phone (GPay hid the screen), the notification
 listener still records the payment; open the app to add the purpose.
+
+## Hosting it (so the phone works anywhere)
+
+You do **not** need a separate database. The backend persists everything to a
+single JSON file, so the host only needs a persistent volume for it.
+`backend/fly.toml` is ready for [Fly.io](https://fly.io): HTTPS, health check,
+and a volume mounted at `/data`.
+
+```bash
+cd backend
+fly auth signup                       # or: fly auth login
+# edit `app` in fly.toml to a unique name first
+fly volumes create finance_data --region bom --size 1
+fly secrets set \
+  FINANCE_USER_EMAIL=admin@finance.com \
+  FINANCE_USER_PASSWORD='...' \
+  FINANCE_API_TOKEN='...' \
+  FINANCE_DEVICE_TOKEN='...' \
+  FINANCE_WEBHOOK_SECRET='...'
+fly deploy
+```
+
+The API is then at `https://<app>.fly.dev/api/v1`. Use that URL in the Android
+app and for the web build. Full details (logs, backups, costs) are in
+[`backend/README.md`](backend/README.md#deploy-to-flyio).
+
+The dashboard is a static build; deploy `frontend/dist/` to Cloudflare Pages,
+Netlify, GitHub Pages, or any web server:
+
+```bash
+cd frontend
+VITE_API_URL=https://<app>.fly.dev/api/v1 npm run build
+```
+
+CORS is permissive, and the API token protects the data, so a static host is fine.
 
 ## Test it end-to-end
 

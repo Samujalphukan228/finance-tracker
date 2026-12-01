@@ -1,0 +1,10 @@
+target
+.env
+.env.*
+finance-data.json
+finance-data.json.tmp
+*.log
+Dockerfile
+.dockerignore
+fly.toml
+README.md

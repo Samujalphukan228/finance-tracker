@@ -1,0 +1,49 @@
+# Fly.io deployment for the finance backend.
+#
+# 1. Install flyctl and sign in:  fly auth signup  (or  fly auth login)
+# 2. Change `app` to a globally unique name (or run `fly launch --no-deploy`
+#    and let it pick one).
+# 3. Create the volume in the same region:  fly volumes create finance_data --region bom --size 1
+# 4. Set secrets:  fly secrets set FINANCE_USER_EMAIL=... FINANCE_USER_PASSWORD=... \
+#                  FINANCE_API_TOKEN=... FINANCE_DEVICE_TOKEN=... FINANCE_WEBHOOK_SECRET=...
+# 5. Deploy:  fly deploy
+#
+# The JSON state file lives on the mounted volume, so deploys/restarts keep it.
+
+app = "finance-tracker-api"
+primary_region = "bom"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8090"
+  RUST_LOG = "info"
+  FINANCE_DATA_FILE = "/data/finance-data.json"
+
+[[mounts]]
+  source = "finance_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8090
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [http_service.concurrency]
+    type = "requests"
+    soft_limit = 20
+    hard_limit = 40
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+    method = "GET"
+    path = "/health"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
