@@ -94,8 +94,7 @@ class Db(context: Context) :
         )
     }
 
-    fun findById(clientId: String): Payment? {
-        readableDatabase.query(
+    fun findById(clientId: String): Payment? {        readableDatabase.query(
             "payments",
             null,
             "client_id = ?",
@@ -181,6 +180,24 @@ class Db(context: Context) :
             null,
             selection.toString(),
             args.toTypedArray(),
+            null,
+            null,
+            "occurred_at DESC",
+            "1",
+        ).use { cursor ->
+            if (cursor.moveToFirst()) return cursor.toPayment()
+        }
+        return null
+    }
+
+    /// A payment recorded on this phone (not imported from the backend) near
+    /// the given amount and time. Used to avoid importing a payment twice.
+    fun findLocalNear(amountPaise: Long, fromMillis: Long, toMillis: Long): Payment? {
+        readableDatabase.query(
+            "payments",
+            null,
+            "amount_paise = ? AND occurred_at BETWEEN ? AND ? AND client_id NOT LIKE 'remote-%'",
+            arrayOf(amountPaise.toString(), fromMillis.toString(), toMillis.toString()),
             null,
             null,
             "occurred_at DESC",

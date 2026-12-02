@@ -34,6 +34,9 @@ Open Finance Tracker:
 A purpose can never be lost: the payment is already recorded, and it stays in
 the **Needs a purpose** section until you give it one.
 
+**Sync** (and simply opening the app) also *downloads* the backend's history, so
+reinstalling the app or clearing its data does not lose past payments.
+
 ## Requirements
 
 - Android 8.0 (API 26) or newer.

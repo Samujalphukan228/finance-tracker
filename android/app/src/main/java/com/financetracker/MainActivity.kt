@@ -36,6 +36,8 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pendingContainer: LinearLayout
     private lateinit var db: Db
 
+    private var lastPull = 0L
+
     private val timeFormat = SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault())
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -69,9 +71,8 @@ class MainActivity : AppCompatActivity() {
             toast("Saved")
         }
         findViewById<Button>(R.id.btnSync).setOnClickListener {
-            SyncManager.sync(this)
             toast("Syncing…")
-            paymentsContainer.postDelayed({ refresh() }, 1500)
+            pullFromBackend(showResult = true)
         }
         findViewById<Button>(R.id.btnSetBalance).setOnClickListener {
             val amount = editBalance.text.toString().trim()
@@ -94,6 +95,29 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         rebindNotificationListener()
         refresh()
+        // Pull the backend's history on open, so a fresh install still shows
+        // everything. Throttled because onResume also fires after dialogs.
+        val now = System.currentTimeMillis()
+        if (now - lastPull > 10_000) {
+            lastPull = now
+            pullFromBackend(showResult = false)
+        }
+    }
+
+    private fun pullFromBackend(showResult: Boolean) {
+        Thread {
+            val reached = SyncManager.syncBlocking(this)
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                refresh()
+                if (showResult) {
+                    toast(
+                        if (reached) "Synced with the backend"
+                        else "Couldn't reach the backend — check the URL and token",
+                    )
+                }
+            }
+        }.start()
     }
 
     /// Ask Android to reconnect the listener if the system dropped it while the

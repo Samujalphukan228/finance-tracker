@@ -205,4 +205,21 @@ object PaymentParser {
             .filterNot { it.lowercase().startsWith("view ") }
             .maxByOrNull { it.length }
     }
+
+    /// Splits the backend's `reason` field back into (purpose, payee).
+    ///
+    /// The app sends `purpose — payee`, `payee`, or `Payment` when it has
+    /// neither, so a payment pulled back from the backend keeps its purpose.
+    fun splitReason(reason: String): Pair<String, String> {
+        val cleaned = reason.trim()
+        if (cleaned.isEmpty() || cleaned.equals("Payment", ignoreCase = true)) {
+            return "" to ""
+        }
+        val marker = " — "
+        val index = cleaned.indexOf(marker)
+        if (index < 0) return "" to cleaned
+        val purpose = cleaned.substring(0, index).trim()
+        val payee = cleaned.substring(index + marker.length).trim()
+        return purpose to payee
+    }
 }

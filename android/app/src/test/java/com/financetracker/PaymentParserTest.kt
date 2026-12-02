@@ -105,4 +105,25 @@ class PaymentParserTest {
         assertNotNull(notification)
         assertNull(notification!!.payee)
     }
+
+    @Test
+    fun splitsReasonWithPurposeAndPayee() {
+        val (purpose, payee) = PaymentParser.splitReason("groceries — Sharma Store")
+        assertEquals("groceries", purpose)
+        assertEquals("Sharma Store", payee)
+    }
+
+    @Test
+    fun splitsPayeeOnlyReason() {
+        val (purpose, payee) = PaymentParser.splitReason("Sharma Store")
+        assertEquals("", purpose)
+        assertEquals("Sharma Store", payee)
+    }
+
+    @Test
+    fun splitsDefaultReasonToNoPurpose() {
+        val (purpose, payee) = PaymentParser.splitReason("Payment")
+        assertEquals("", purpose)
+        assertEquals("", payee)
+    }
 }
