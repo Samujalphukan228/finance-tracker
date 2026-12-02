@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
@@ -46,6 +47,18 @@ object PurposeNotifications {
     }
 
     fun show(context: Context, payment: Payment) {
+        try {
+            showInner(context, payment)
+        } catch (error: Throwable) {
+            Prefs.setLastPrompt(
+                context,
+                "crash: ${error.javaClass.simpleName}: ${error.message}",
+            )
+            Prefs.setCrash(context, Log.getStackTraceString(error).take(4000))
+        }
+    }
+
+    private fun showInner(context: Context, payment: Payment) {
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) {
             Prefs.setLastPrompt(context, "skipped: notifications are OFF for this app")
@@ -68,7 +81,7 @@ object PurposeNotifications {
             context,
             payment.clientId.hashCode(),
             replyIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE,
         )
         val remoteInput = RemoteInput.Builder(EXTRA_REPLY)
             .setLabel("Purpose (e.g. groceries)")

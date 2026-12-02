@@ -34,6 +34,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var lastScreen: TextView
     private lateinit var lastParsed: TextView
     private lateinit var lastPrompt: TextView
+    private lateinit var lastCrash: TextView
     private lateinit var paymentsContainer: LinearLayout
     private lateinit var db: Db
 
@@ -52,6 +53,7 @@ class MainActivity : AppCompatActivity() {
         lastScreen = findViewById(R.id.lastScreen)
         lastParsed = findViewById(R.id.lastParsed)
         lastPrompt = findViewById(R.id.lastPrompt)
+        lastCrash = findViewById(R.id.lastCrash)
         paymentsContainer = findViewById(R.id.paymentsContainer)
 
         editBackend.setText(Prefs.backendUrl(this))
@@ -168,6 +170,8 @@ class MainActivity : AppCompatActivity() {
         lastPrompt.text = "Purpose prompt: " + Prefs.lastPrompt(this).ifBlank {
             "not attempted yet"
         }
+
+        lastCrash.text = Prefs.crash(this).ifBlank { "No crash recorded." }
 
         renderPayments()
     }

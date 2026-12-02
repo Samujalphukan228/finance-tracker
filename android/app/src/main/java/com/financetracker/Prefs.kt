@@ -9,6 +9,7 @@ object Prefs {
     private const val KEY_LAST_NOTIFICATION = "last_notification"
     private const val KEY_LAST_NOTIFICATION_FP = "last_notification_fp"
     private const val KEY_LAST_PROMPT = "last_prompt"
+    private const val KEY_CRASH = "last_crash"
 
     private fun sp(context: Context) =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -50,5 +51,13 @@ object Prefs {
 
     fun setLastPrompt(context: Context, value: String) {
         sp(context).edit().putString(KEY_LAST_PROMPT, value.take(300)).apply()
+    }
+
+    /// Stack trace of the last uncaught crash, for the debug section.
+    fun crash(context: Context): String =
+        sp(context).getString(KEY_CRASH, "") ?: ""
+
+    fun setCrash(context: Context, value: String) {
+        sp(context).edit().putString(KEY_CRASH, value).apply()
     }
 }

@@ -210,6 +210,27 @@
             android:textSize="13sp" />
 
         <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Debug: last crash"
+            android:textColor="#101828"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/lastCrash"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="#FFFFFF"
+            android:padding="10dp"
+            android:text="No crash recorded."
+            android:textColor="#475467"
+            android:textIsSelectable="true"
+            android:textSize="11sp" />
+
+        <TextView
             android:id="@+id/lastScreen"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
