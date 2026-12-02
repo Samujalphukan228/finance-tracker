@@ -26,6 +26,12 @@
             android:textColor="#667085"
             android:textSize="14sp" />
 
+        <LinearLayout
+            android:id="@+id/pendingContainer"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -89,7 +95,7 @@
             android:layout_marginTop="10dp"
             android:background="#EAF1FF"
             android:padding="10dp"
-            android:text="No accessibility, no popup over the payment app. After you pay, a notification asks “what was this for?” — reply to it or tap Food / Bills. Notifications never interfere with GPay, PhonePe or Paytm, so payments cannot be blocked by this app."
+            android:text="No accessibility, no popup over the payment app. After you pay, a notification asks “what was this for?” — reply to it or tap Food / Bills. Notifications never interfere with GPay, PhonePe or Paytm, so payments cannot be blocked by this app. If the phone hides the notification, the payments wait at the top of this screen until you give them a purpose."
             android:textColor="#153A8A"
             android:textSize="12sp" />
 

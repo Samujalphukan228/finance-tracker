@@ -82,8 +82,8 @@ The APK is sideloaded, not published. Full setup is in
 6. Tap **Type purpose** and send, or tap **Food** / **Bills**. It is recorded and
    synced.
 
-If the notification is dismissed, the payment is still recorded; open the app to
-add the purpose.
+If the notification is dismissed, the payment is still recorded; open the app and
+it appears at the top under "*N payments need a purpose*" with one-tap chips.
 
 ## Hosting it (so the phone works anywhere)
 

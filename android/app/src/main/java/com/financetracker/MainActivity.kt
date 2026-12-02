@@ -36,6 +36,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var lastPrompt: TextView
     private lateinit var lastCrash: TextView
     private lateinit var paymentsContainer: LinearLayout
+    private lateinit var pendingContainer: LinearLayout
     private lateinit var db: Db
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -55,6 +56,7 @@ class MainActivity : AppCompatActivity() {
         lastPrompt = findViewById(R.id.lastPrompt)
         lastCrash = findViewById(R.id.lastCrash)
         paymentsContainer = findViewById(R.id.paymentsContainer)
+        pendingContainer = findViewById(R.id.pendingContainer)
 
         editBackend.setText(Prefs.backendUrl(this))
         editToken.setText(Prefs.token(this))
@@ -112,7 +114,19 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        rebindNotificationListener()
         refresh()
+    }
+
+    /// Ask Android to reconnect the listener if the system dropped it while the
+    /// phone was asleep. Harmless when it is already connected.
+    private fun rebindNotificationListener() {
+        try {
+            android.service.notification.NotificationListenerService.requestRebind(
+                android.content.ComponentName(this, PaymentNotificationListener::class.java),
+            )
+        } catch (_: Throwable) {
+        }
     }
 
     private fun refresh() {
@@ -173,7 +187,76 @@ class MainActivity : AppCompatActivity() {
 
         lastCrash.text = Prefs.crash(this).ifBlank { "No crash recorded." }
 
+        renderPendingPurposes()
         renderPayments()
+    }
+
+    /// Always-available fallback: payments still missing a purpose are listed
+    /// at the top of the app with one-tap chips, so a purpose can never be lost
+    /// even if the phone hides the notification.
+    private fun renderPendingPurposes() {
+        pendingContainer.removeAllViews()
+        val pending = db.recent(50).filter {
+            it.purpose.isBlank() && it.status == PaymentStatus.COMPLETED
+        }
+        if (pending.isEmpty()) {
+            pendingContainer.visibility = android.view.View.GONE
+            return
+        }
+        pendingContainer.visibility = android.view.View.VISIBLE
+        pendingContainer.addView(
+            TextView(this).apply {
+                text = if (pending.size == 1) {
+                    "1 payment needs a purpose"
+                } else {
+                    "${pending.size} payments need a purpose"
+                }
+                textSize = 16f
+                setTextColor(0xFF101828.toInt())
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setPadding(0, 16, 0, 4)
+            },
+        )
+        for (payment in pending.take(5)) {
+            val amount = BigDecimal(payment.amountPaise).movePointLeft(2).toPlainString()
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 8, 0, 8)
+            }
+            card.addView(
+                TextView(this).apply {
+                    text = "₹$amount to ${payment.payee} — what was this for?"
+                    textSize = 14f
+                    setTextColor(0xFF344054.toInt())
+                },
+            )
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+            }
+            for (label in listOf("Food", "Travel", "Bills")) {
+                row.addView(
+                    Button(this).apply {
+                        text = label
+                        isAllCaps = false
+                        setOnClickListener {
+                            db.updatePurpose(payment.clientId, label)
+                            SyncManager.sync(this@MainActivity)
+                            toast("Saved: $label")
+                            refresh()
+                        }
+                    },
+                )
+            }
+            row.addView(
+                Button(this).apply {
+                    text = "Other…"
+                    isAllCaps = false
+                    setOnClickListener { editPurpose(payment) }
+                },
+            )
+            card.addView(row)
+            pendingContainer.addView(card)
+        }
     }
 
     private fun renderPayments() {

@@ -33,6 +33,10 @@ class PurposeReceiver : BroadcastReceiver() {
         }
         SyncManager.sync(context)
 
+        // The prompt was shown as a foreground notification; stop the service
+        // but keep the notification so it can be replaced by the confirmation.
+        PurposePromptService.stop(context)
+
         if (payment != null) {
             PurposeNotifications.showSaved(context, payment, purpose)
         } else {

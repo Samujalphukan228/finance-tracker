@@ -10,6 +10,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
 import java.math.BigDecimal
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /// Asks for the payment purpose with a notification instead of an overlay.
 /// Notifications never touch the payment app, so GPay/PhonePe/Paytm cannot
@@ -46,7 +49,29 @@ object PurposeNotifications {
         return channel.importance == NotificationManager.IMPORTANCE_NONE
     }
 
+    /// Posts the purpose prompt. The prompt is shown from a foreground service
+    /// so that phones which freeze or silence background apps cannot drop it;
+    /// if the service cannot start (older Android / blocked), it falls back to
+    /// a plain notification.
     fun show(context: Context, payment: Payment) {
+        try {
+            if (PurposePromptService.start(context, payment)) {
+                Prefs.setLastPrompt(
+                    context,
+                    "foreground prompt started ${time()}",
+                )
+                return
+            }
+        } catch (error: Throwable) {
+            Prefs.setLastPrompt(
+                context,
+                "service failed: ${error.javaClass.simpleName}: ${error.message}",
+            )
+        }
+        showDirect(context, payment)
+    }
+
+    private fun showDirect(context: Context, payment: Payment) {
         try {
             showInner(context, payment)
         } catch (error: Throwable) {
@@ -70,6 +95,18 @@ object PurposeNotifications {
             return
         }
 
+        try {
+            manager.notify(notifyId(payment.clientId), buildPrompt(context, payment))
+            Prefs.setLastPrompt(context, "posted ${time()}")
+        } catch (e: SecurityException) {
+            Prefs.setLastPrompt(context, "error: ${e.message ?: "not allowed"}")
+        }
+    }
+
+    /// Builds the "what was this for?" notification: inline reply plus quick
+    /// chips, opening the app when the body is tapped.
+    fun buildPrompt(context: Context, payment: Payment): android.app.Notification {
+        createChannel(context)
         val amount = BigDecimal(payment.amountPaise).movePointLeft(2).toPlainString()
         val target = if (payment.payee.isBlank()) "" else " to ${payment.payee}"
 
@@ -102,7 +139,7 @@ object PurposeNotifications {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        return NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("₹$amount$target")
             .setContentText("What was this payment for?")
@@ -118,15 +155,6 @@ object PurposeNotifications {
             .addAction(chip(context, payment.clientId, "Food"))
             .addAction(chip(context, payment.clientId, "Bills"))
             .build()
-
-        try {
-            manager.notify(notifyId(payment.clientId), notification)
-            val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
-                .format(java.util.Date())
-            Prefs.setLastPrompt(context, "posted $time")
-        } catch (e: SecurityException) {
-            Prefs.setLastPrompt(context, "error: ${e.message ?: "not allowed"}")
-        }
     }
 
     private fun chip(context: Context, clientId: String, label: String): NotificationCompat.Action {
@@ -168,4 +196,7 @@ object PurposeNotifications {
     fun cancel(context: Context, clientId: String) {
         NotificationManagerCompat.from(context).cancel(notifyId(clientId))
     }
+
+    private fun time(): String =
+        SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
 }

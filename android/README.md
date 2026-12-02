@@ -29,8 +29,15 @@ our notification: "₹450 to Sharma Store — what was this for?"
    → purpose saved and synced
 ```
 
-If the purpose notification is dismissed, the payment is still recorded and
-synced. Tap it in the app to add the purpose later.
+The prompt is posted from a **foreground service**, because Realme/ColorOS and
+similar battery managers freeze a background app right after it posts a
+notification and silently drop that notification. A foreground service is not
+frozen, so the prompt survives and stays in the shade.
+
+If the notification is dismissed — or the phone hides it anyway — the payment is
+still recorded and synced. It then waits at the **top of the app** under
+"*N payments need a purpose*", with Food / Travel / Bills buttons and an
+*Other…* field. A purpose can never be lost.
 
 ## Requirements
 
