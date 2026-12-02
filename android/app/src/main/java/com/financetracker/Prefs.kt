@@ -8,7 +8,6 @@ object Prefs {
     private const val KEY_TOKEN = "device_token"
     private const val KEY_LAST_NOTIFICATION = "last_notification"
     private const val KEY_LAST_NOTIFICATION_FP = "last_notification_fp"
-    private const val KEY_LAST_PROMPT = "last_prompt"
     private const val KEY_CRASH = "last_crash"
 
     private fun sp(context: Context) =
@@ -43,14 +42,6 @@ object Prefs {
 
     fun setLastNotificationFingerprint(context: Context, value: String) {
         sp(context).edit().putString(KEY_LAST_NOTIFICATION_FP, value.take(500)).apply()
-    }
-
-    /// Outcome of the last attempt to show the purpose notification.
-    fun lastPrompt(context: Context): String =
-        sp(context).getString(KEY_LAST_PROMPT, "") ?: ""
-
-    fun setLastPrompt(context: Context, value: String) {
-        sp(context).edit().putString(KEY_LAST_PROMPT, value.take(300)).apply()
     }
 
     /// Stack trace of the last uncaught crash, for the debug section.

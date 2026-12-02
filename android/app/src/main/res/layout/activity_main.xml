@@ -22,7 +22,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Records each UPI payment from the payment app's notification, then asks what it was for with a notification you can reply to."
+            android:text="Records each UPI payment from the payment app's notification. Open the app to give the payments a purpose."
             android:textColor="#667085"
             android:textSize="14sp" />
 
@@ -56,26 +56,6 @@
             android:text="Open payment notification access" />
 
         <TextView
-            android:id="@+id/statusAppNotifications"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="App notifications: checking…"
-            android:textColor="#344054" />
-
-        <Button
-            android:id="@+id/btnAppNotifications"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Allow purpose notifications" />
-
-        <Button
-            android:id="@+id/btnTestPurpose"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Test purpose notification" />
-
-        <TextView
             android:id="@+id/statusBattery"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -95,7 +75,7 @@
             android:layout_marginTop="10dp"
             android:background="#EAF1FF"
             android:padding="10dp"
-            android:text="No accessibility, no popup over the payment app. After you pay, a notification asks “what was this for?” — reply to it or tap Food / Bills. Notifications never interfere with GPay, PhonePe or Paytm, so payments cannot be blocked by this app. If the phone hides the notification, the payments wait at the top of this screen until you give them a purpose."
+            android:text="No popups and no notifications outside the app. The app only reads the payment confirmation from GPay / PhonePe / Paytm, saves it, and syncs it. Nothing is ever drawn over the payment app, so payments cannot be blocked. Purposes are entered here, in the section above."
             android:textColor="#153A8A"
             android:textSize="12sp" />
 
@@ -162,7 +142,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:text="Set this to your current balance. Payments are subtracted from it, and constant syncing stays happy."
+            android:text="This is the app's own ledger, not your bank balance. Payments are subtracted from it."
             android:textColor="#667085"
             android:textSize="12sp" />
 
@@ -207,13 +187,16 @@
             android:textSize="13sp" />
 
         <TextView
-            android:id="@+id/lastPrompt"
+            android:id="@+id/lastScreen"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Purpose prompt: not attempted yet"
-            android:textColor="#155EEF"
-            android:textSize="13sp" />
+            android:background="#FFFFFF"
+            android:padding="10dp"
+            android:text="No payment notification captured yet."
+            android:textColor="#475467"
+            android:textIsSelectable="true"
+            android:textSize="12sp" />
 
         <TextView
             android:layout_width="match_parent"
@@ -235,18 +218,6 @@
             android:textColor="#475467"
             android:textIsSelectable="true"
             android:textSize="11sp" />
-
-        <TextView
-            android:id="@+id/lastScreen"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:background="#FFFFFF"
-            android:padding="10dp"
-            android:text="No payment notification captured yet."
-            android:textColor="#475467"
-            android:textIsSelectable="true"
-            android:textSize="12sp" />
 
     </LinearLayout>
 </ScrollView>

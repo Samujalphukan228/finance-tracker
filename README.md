@@ -7,8 +7,8 @@ A minimal personal finance app:
 - **Frontend** (`frontend/`) — React + Vite UI for login, balance, expenses, and a
   Google Pay flow with a confirmation popup.
 - **Android app** (`android/`) — sideloadable app that records GPay/PhonePe/Paytm
-  payments from their notifications, asks what each was for with a notification
-  you can reply to, and syncs it to the backend automatically.
+  payments from their notifications, syncs them to the backend, and shows the
+  ones still missing a purpose at the top of the app.
 
 ## Run it
 
@@ -66,24 +66,26 @@ The APK is sideloaded, not published. Full setup is in
 1. Build with `cd android && ./build.sh` (uses the local toolchain), via GitHub
    Actions (`.github/workflows/android.yml`), or open `android/` in Android Studio.
 2. Install `app-debug.apk`.
-3. Grant **Notification access** and **Allow notifications** (button in the app
-   on Android 13+), plus **Battery unrestricted**. There is no accessibility
-   service and nothing is drawn over payment apps, so UPI apps cannot block
-   payments because of this app.
+3. Grant **Notification access** (this is what records payments) and **Battery
+   unrestricted**. There is no accessibility service, no overlay, and the app
+   posts no notifications of its own, so UPI apps cannot block payments because
+   of this app.
 4. In the app, set:
    - **Backend URL** — `http://<your-PC-LAN-IP>:8090/api/v1`, or
      `https://finance-tracker-api-samujal.fly.dev/api/v1` after deploying
    - **Device token** — the value of `FINANCE_DEVICE_TOKEN` in `backend/.env`
    - **Wallet balance** — e.g. `5000`
-5. Pay with GPay/PhonePe. After the payment a notification appears:
+5. Pay with GPay/PhonePe. The payment is recorded and synced immediately.
+6. Open Finance Tracker. The payment is at the top:
 
-   > ₹450 to Sharma Store — what was this for?
+   > **Needs a purpose (1)**
+   > ₹450 to Sharma Store • 2 Dec, 18:37
+   > **[Food] [Travel] [Bills] [Other…]**
 
-6. Tap **Type purpose** and send, or tap **Food** / **Bills**. It is recorded and
-   synced.
+   One tap names it and syncs the purpose.
 
-If the notification is dismissed, the payment is still recorded; open the app and
-it appears at the top under "*N payments need a purpose*" with one-tap chips.
+Payments without a purpose stay in that section until you give them one, so
+nothing is ever lost.
 
 ## Hosting it (so the phone works anywhere)
 

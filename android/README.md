@@ -1,16 +1,17 @@
 # Finance Tracker (Android)
 
 A small, sideload-only Android app that watches **Google Pay / PhonePe / Paytm**
-payment notifications, records every payment, and asks **"what was this for?"**
-with a notification you can reply to. It syncs to the Rust backend.
+payment notifications, records every payment, syncs it to the Rust backend, and
+shows the ones still missing a purpose at the top of the app.
 
 No Play Store, no root, no bank login. Personal use, open source.
 
-> **Why a notification and not a popup over the payment app?** UPI apps treat
-> anything drawn over their payment screen, or any third-party Accessibility
-> service, as a security risk and block the payment. A notification lives
-> outside the payment app, so GPay/PhonePe/Paytm never see it — payments always
-> go through, and the purpose is still one tap away.
+> **Why no popup and no notification?** UPI apps block a payment if anything is
+> drawn over their payment screen or if a third-party Accessibility service is
+> enabled. Notifications posted from the background are also unreliable on
+> phones with aggressive battery managers (Realme/ColorOS, Xiaomi, Vivo), which
+> silently drop them. So this app does neither: it only *reads* the payment
+> app's confirmation notification, and the purpose is entered inside the app.
 
 ## How it works
 
@@ -24,25 +25,18 @@ NotificationListener: "You paid ₹450 to Sharma Store"
 PaymentParser → amount + payee → saved + synced to the backend
    │
    ▼
-our notification: "₹450 to Sharma Store — what was this for?"
-   → Reply with a purpose, or tap Food / Bills
-   → purpose saved and synced
+Open Finance Tracker:
+   Needs a purpose (1)
+   ₹450 to Sharma Store  •  2 Dec, 18:37   [Food] [Travel] [Bills] [Other…]
+   → one tap saves the purpose and syncs it
 ```
 
-The prompt is posted from a **foreground service**, because Realme/ColorOS and
-similar battery managers freeze a background app right after it posts a
-notification and silently drop that notification. A foreground service is not
-frozen, so the prompt survives and stays in the shade.
-
-If the notification is dismissed — or the phone hides it anyway — the payment is
-still recorded and synced. It then waits at the **top of the app** under
-"*N payments need a purpose*", with Food / Travel / Bills buttons and an
-*Other…* field. A purpose can never be lost.
+A purpose can never be lost: the payment is already recorded, and it stays in
+the **Needs a purpose** section until you give it one.
 
 ## Requirements
 
-- Android 8.0 (API 26) or newer (Android 13+ needs the "Allow notifications"
-  prompt in the app).
+- Android 8.0 (API 26) or newer.
 - Google Pay (India), PhonePe, or Paytm installed.
 - The backend from `../backend` running and reachable from the phone: either the
   hosted `https://finance-tracker-api-samujal.fly.dev/api/v1`, or your PC on the
@@ -106,8 +100,6 @@ for your file manager/browser.
 2. Grant these permissions:
    - **Notification access** — Settings → Notifications → Device & app
      notifications → Finance Tracker → allow. This is what records payments.
-   - **Allow notifications** — tap the button in the app (Android 13+). This is
-     what shows the purpose prompt.
    - **Battery unrestricted** — allow (important on Xiaomi/Samsung/Vivo/etc.).
 3. Set **Backend URL**:
    - local: `http://192.168.1.10:8090/api/v1`
@@ -119,9 +111,10 @@ for your file manager/browser.
    (`FINANCE_DEVICE_TOKEN`). Save.
 5. Set your **Wallet balance** so payments can be subtracted. Do this once, or
    whenever you want to reset it.
-6. Open GPay and pay a small amount (₹1 is fine). After the payment, a
-   notification appears asking what it was for. Tap **Type purpose** and send, or
-   tap **Food** / **Bills**. Opening the notification body opens this app.
+6. Open GPay and pay a small amount (₹1 is fine). The payment is recorded and
+   synced immediately.
+7. Open **Finance Tracker** — the payment is at the top under **Needs a
+   purpose**. Tap **Food**, **Travel**, **Bills**, or **Other…** to name it.
 
 ## HTTP vs HTTPS
 
@@ -156,14 +149,14 @@ optimisation is the main reason they get killed.
 
 ## Known limitations
 
-- The purpose is asked **after** payment, by notification. Asking before payment
-  would need an overlay or accessibility service on the payment screen, and UPI
-  apps block payments when either is present.
+- The purpose is entered **inside the app**, so you have to open Finance Tracker
+  after paying. In exchange, nothing can be blocked by the payment app or the
+  phone's notification policy.
 - It parses the payment app's notification. A wording change in GPay/PhonePe/
   Paytm can break it; the debug panel at the bottom of the app shows the last
   notification, so fixing it is a small change in `PaymentParser.kt`.
-- If the purpose notification is dismissed, the payment is still recorded and
-  synced; tap it in the app to add the purpose.
+- Payments without a purpose stay in the **Needs a purpose** section until you
+  give them one; they are recorded and synced either way.
 - Not publishable on the Play Store. Sideload only.
 - The backend persists to `FINANCE_DATA_FILE` (default `finance-data.json`); the
   phone's local SQLite database is still the source of truth while offline.
@@ -174,8 +167,8 @@ optimisation is the main reason they get killed.
 
 - Only the payment confirmation notification from the three payment packages is
   read (`PaymentApps.TARGET_PACKAGES`); every other app is ignored.
-- No accessibility service and nothing is drawn over payment apps, so PIN
-  screens and other apps' contents are never readable by this app.
+- No accessibility service, no overlay, and no notification is posted by this
+  app, so PIN screens and other apps' contents are never readable by it.
 - Only the extracted amount and payee are stored, never raw notifications.
 - The debug panel keeps the last notification locally in SharedPreferences; it
   is not uploaded.

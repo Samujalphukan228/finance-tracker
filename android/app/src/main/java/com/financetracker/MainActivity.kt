@@ -1,11 +1,8 @@
 package com.financetracker
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
@@ -17,43 +14,42 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.NotificationManagerCompat
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/// The whole app is the purpose editor: payments are recorded in the
+/// background from the payment app's notification, then listed here until a
+/// purpose is given. Nothing is posted outside the app.
 class MainActivity : AppCompatActivity() {
 
     private lateinit var statusNotifications: TextView
-    private lateinit var statusAppNotifications: TextView
     private lateinit var statusBattery: TextView
     private lateinit var editBackend: EditText
     private lateinit var editToken: EditText
     private lateinit var editBalance: EditText
     private lateinit var lastScreen: TextView
     private lateinit var lastParsed: TextView
-    private lateinit var lastPrompt: TextView
     private lateinit var lastCrash: TextView
     private lateinit var paymentsContainer: LinearLayout
     private lateinit var pendingContainer: LinearLayout
     private lateinit var db: Db
 
+    private val timeFormat = SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault())
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         db = Db(this)
-        PurposeNotifications.createChannel(this)
 
         statusNotifications = findViewById(R.id.statusNotifications)
-        statusAppNotifications = findViewById(R.id.statusAppNotifications)
         statusBattery = findViewById(R.id.statusBattery)
         editBackend = findViewById(R.id.editBackend)
         editToken = findViewById(R.id.editToken)
         editBalance = findViewById(R.id.editBalance)
         lastScreen = findViewById(R.id.lastScreen)
         lastParsed = findViewById(R.id.lastParsed)
-        lastPrompt = findViewById(R.id.lastPrompt)
         lastCrash = findViewById(R.id.lastCrash)
         paymentsContainer = findViewById(R.id.paymentsContainer)
         pendingContainer = findViewById(R.id.pendingContainer)
@@ -63,24 +59,6 @@ class MainActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btnNotifications).setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-        }
-        findViewById<Button>(R.id.btnAppNotifications).setOnClickListener {
-            requestAppNotificationPermission()
-        }
-        findViewById<Button>(R.id.btnTestPurpose).setOnClickListener {
-            val fake = Payment(
-                clientId = "test-${System.currentTimeMillis()}",
-                amountPaise = 100,
-                payee = "Test Shop",
-                purpose = "",
-                occurredAt = System.currentTimeMillis(),
-                status = PaymentStatus.COMPLETED,
-                source = "test",
-                synced = true,
-            )
-            PurposeNotifications.show(this, fake)
-            toast("Test purpose notification sent")
-            paymentsContainer.postDelayed({ refresh() }, 800)
         }
         findViewById<Button>(R.id.btnBattery).setOnClickListener {
             requestBatteryExemption()
@@ -134,35 +112,6 @@ class MainActivity : AppCompatActivity() {
         statusNotifications.text =
             "Payment notification access: " +
             if (isNotificationListenerEnabled()) "ON" else "OFF"
-        statusAppNotifications.text = buildString {
-            append("App notifications: ")
-            append(
-                if (NotificationManagerCompat.from(this@MainActivity)
-                        .areNotificationsEnabled()
-                ) {
-                    "ON"
-                } else {
-                    "OFF — purpose prompts cannot appear"
-                },
-            )
-            append("\nPurpose channel: ")
-            append(
-                when {
-                    PurposeNotifications.channelBlocked(this@MainActivity) -> "BLOCKED"
-                    else -> "ON"
-                },
-            )
-            append("\nActive notifications: ")
-            append(
-                try {
-                    val manager = getSystemService(Context.NOTIFICATION_SERVICE)
-                        as android.app.NotificationManager
-                    manager.activeNotifications.size.toString()
-                } catch (_: Throwable) {
-                    "unknown"
-                },
-            )
-        }
         statusBattery.text =
             "Battery unrestricted: " + if (isBatteryExempt()) "ON" else "OFF"
 
@@ -191,19 +140,14 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        lastPrompt.text = "Purpose prompt: " + Prefs.lastPrompt(this).ifBlank {
-            "not attempted yet"
-        }
-
         lastCrash.text = Prefs.crash(this).ifBlank { "No crash recorded." }
 
         renderPendingPurposes()
         renderPayments()
     }
 
-    /// Always-available fallback: payments still missing a purpose are listed
-    /// at the top of the app with one-tap chips, so a purpose can never be lost
-    /// even if the phone hides the notification.
+    /// Payments waiting for a purpose, at the very top of the app. This is the
+    /// only place a purpose is asked for, so it always works.
     private fun renderPendingPurposes() {
         pendingContainer.removeAllViews()
         val pending = db.recent(50).filter {
@@ -214,46 +158,48 @@ class MainActivity : AppCompatActivity() {
             return
         }
         pendingContainer.visibility = android.view.View.VISIBLE
+
         pendingContainer.addView(
             TextView(this).apply {
                 text = if (pending.size == 1) {
-                    "1 payment needs a purpose"
+                    "Needs a purpose (1)"
                 } else {
-                    "${pending.size} payments need a purpose"
+                    "Needs a purpose (${pending.size})"
                 }
-                textSize = 16f
+                textSize = 18f
                 setTextColor(0xFF101828.toInt())
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
-                setPadding(0, 16, 0, 4)
+                setPadding(0, 20, 0, 4)
             },
         )
-        for (payment in pending.take(5)) {
+
+        for (payment in pending.take(10)) {
             val amount = BigDecimal(payment.amountPaise).movePointLeft(2).toPlainString()
-            val card = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(0, 8, 0, 8)
-            }
-            card.addView(
+            pendingContainer.addView(
                 TextView(this).apply {
-                    text = "₹$amount to ${payment.payee} — what was this for?"
+                    text = "₹$amount to ${payment.payee}  •  " +
+                        timeFormat.format(Date(payment.occurredAt))
                     textSize = 14f
                     setTextColor(0xFF344054.toInt())
+                    setPadding(0, 10, 0, 2)
                 },
             )
+
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
+                setPadding(0, 0, 0, 8)
             }
             for (label in listOf("Food", "Travel", "Bills")) {
                 row.addView(
                     Button(this).apply {
                         text = label
                         isAllCaps = false
-                        setOnClickListener {
-                            db.updatePurpose(payment.clientId, label)
-                            SyncManager.sync(this@MainActivity)
-                            toast("Saved: $label")
-                            refresh()
-                        }
+                        layoutParams = LinearLayout.LayoutParams(
+                            0,
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            1f,
+                        )
+                        setOnClickListener { savePurpose(payment, label) }
                     },
                 )
             }
@@ -261,12 +207,41 @@ class MainActivity : AppCompatActivity() {
                 Button(this).apply {
                     text = "Other…"
                     isAllCaps = false
+                    layoutParams = LinearLayout.LayoutParams(
+                        0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        1f,
+                    )
                     setOnClickListener { editPurpose(payment) }
                 },
             )
-            card.addView(row)
-            pendingContainer.addView(card)
+            pendingContainer.addView(row)
         }
+
+        if (pending.size > 10) {
+            pendingContainer.addView(
+                TextView(this).apply {
+                    text = "+${pending.size - 10} more in Recent payments below"
+                    textSize = 12f
+                    setTextColor(0xFF667085.toInt())
+                    setPadding(0, 4, 0, 0)
+                },
+            )
+        }
+
+        pendingContainer.addView(
+            TextView(this).apply {
+                text = ""
+                setPadding(0, 0, 0, 8)
+            },
+        )
+    }
+
+    private fun savePurpose(payment: Payment, purpose: String) {
+        db.updatePurpose(payment.clientId, purpose)
+        SyncManager.sync(this)
+        toast("Saved: $purpose")
+        refresh()
     }
 
     private fun renderPayments() {
@@ -275,7 +250,7 @@ class MainActivity : AppCompatActivity() {
         if (payments.isEmpty()) {
             paymentsContainer.addView(
                 TextView(this).apply {
-                    text = "No payments yet. Pay with GPay/PhonePe and reply to the purpose notification."
+                    text = "No payments yet. Pay with GPay / PhonePe / Paytm and the payment appears here."
                     setPadding(0, 12, 0, 12)
                     setTextColor(0xFF667085.toInt())
                 },
@@ -283,7 +258,6 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
-        val formatter = SimpleDateFormat("dd MMM, HH:mm", Locale.getDefault())
         for (payment in payments) {
             val amount = BigDecimal(payment.amountPaise)
                 .movePointLeft(2)
@@ -294,7 +268,7 @@ class MainActivity : AppCompatActivity() {
                 append("  •  ")
                 append(payment.status)
                 append("  •  ")
-                append(formatter.format(Date(payment.occurredAt)))
+                append(timeFormat.format(Date(payment.occurredAt)))
                 if (!payment.synced) append("  •  not synced")
             }
             val view = TextView(this).apply {
@@ -328,32 +302,6 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
-    }
-
-    private fun requestAppNotificationPermission() {
-        val granted = Build.VERSION.SDK_INT < 33 ||
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            requestPermissions(
-                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                REQUEST_NOTIFICATIONS,
-            )
-        } else {
-            startActivity(
-                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
-            )
-        }
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray,
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQUEST_NOTIFICATIONS) refresh()
     }
 
     private fun requestBatteryExemption() {
@@ -394,9 +342,5 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         db.close()
         super.onDestroy()
-    }
-
-    companion object {
-        private const val REQUEST_NOTIFICATIONS = 1001
     }
 }

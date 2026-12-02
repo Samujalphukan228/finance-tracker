@@ -1,20 +1,16 @@
 package com.financetracker
 
 import android.app.Notification
-import android.os.Handler
-import android.os.Looper
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import java.util.UUID
 
-/// Watches payment confirmations and asks for the purpose with a notification.
+/// Watches payment confirmations, records them, and syncs them to the backend.
 ///
-/// Notifications live outside the payment app, so GPay/PhonePe/Paytm cannot
-/// treat this app as a security risk, and the prompt works even if the app is
-/// closed. No accessibility service is used anywhere.
+/// It only *reads* the payment app's notification: nothing is drawn over the
+/// payment app and no notification is posted, so GPay/PhonePe/Paytm cannot
+/// treat this app as a security risk. The purpose is entered in the app.
 class PaymentNotificationListener : NotificationListenerService() {
-
-    private val handler = Handler(Looper.getMainLooper())
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val sbn = sbn ?: return
@@ -95,18 +91,10 @@ class PaymentNotificationListener : NotificationListenerService() {
                 db.insert(payment)
             }
             SyncManager.sync(this)
-            if (payment.purpose.isBlank()) {
-                // Post synchronously: on aggressive OEMs the service can be
-                // frozen the moment onNotificationPosted returns.
-                PurposeNotifications.show(this, payment)
-            }
+            // No prompt is posted here: the purpose is entered in the app, in
+            // the "Needs a purpose" section at the top.
         } finally {
             db.close()
         }
-    }
-
-    override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
-        super.onDestroy()
     }
 }
