@@ -94,6 +94,22 @@ class Db(context: Context) :
         )
     }
 
+    fun findById(clientId: String): Payment? {
+        readableDatabase.query(
+            "payments",
+            null,
+            "client_id = ?",
+            arrayOf(clientId),
+            null,
+            null,
+            null,
+            "1",
+        ).use { cursor ->
+            if (cursor.moveToFirst()) return cursor.toPayment()
+        }
+        return null
+    }
+
     fun markSynced(clientId: String) {
         val values = ContentValues().apply { put("synced", 1) }
         writableDatabase.update(

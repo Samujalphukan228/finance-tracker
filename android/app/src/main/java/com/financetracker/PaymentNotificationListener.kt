@@ -3,20 +3,18 @@ package com.financetracker
 import android.app.Notification
 import android.os.Handler
 import android.os.Looper
-import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import java.util.UUID
 
-/// Watches payment confirmations. If the purpose was already captured on the
-/// payment screen, this notification completes that pending row and re-arms
-/// the screen reader (which had switched itself off so UPI apps would pay).
-/// If the screen reader missed the payment, the notification still records it
-/// and asks for the purpose afterwards as a fallback.
+/// Watches payment confirmations and asks for the purpose with a notification.
+///
+/// Notifications live outside the payment app, so GPay/PhonePe/Paytm cannot
+/// treat this app as a security risk, and the prompt works even if the app is
+/// closed. No accessibility service is used anywhere.
 class PaymentNotificationListener : NotificationListenerService() {
 
     private val handler = Handler(Looper.getMainLooper())
-    private var overlay: PurposeOverlay? = null
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val sbn = sbn ?: return
@@ -59,12 +57,12 @@ class PaymentNotificationListener : NotificationListenerService() {
                         db.updateStatus(pending.clientId, PaymentStatus.FAILED)
                     }
                 }
-                resumeAccessibility()
                 return
             }
 
             if (amount == null) return
 
+            // A row saved by an older build before the payment still counts.
             val pending = db.findNear(
                 amount,
                 now - 15 * 60_000,
@@ -97,50 +95,16 @@ class PaymentNotificationListener : NotificationListenerService() {
                 db.insert(payment)
             }
             SyncManager.sync(this)
-            resumeAccessibility()
-            handler.post { promptPurpose(payment) }
+            if (payment.purpose.isBlank()) {
+                handler.post { PurposeNotifications.show(this, payment) }
+            }
         } finally {
             db.close()
         }
-    }
-
-    private fun promptPurpose(payment: Payment) {
-        if (payment.purpose.isNotBlank()) return
-        if (!Settings.canDrawOverlays(this)) return
-
-        val purposeOverlay = overlay ?: PurposeOverlay(this).also { overlay = it }
-        purposeOverlay.show(
-            amountPaise = payment.amountPaise,
-            payee = payment.payee,
-            onSave = { purpose -> savePurpose(payment.clientId, purpose) },
-            onSkip = {},
-        )
-    }
-
-    /// Re-arms the payment-screen reader after a payment. It had switched
-    /// itself off so the payment app would not see an accessibility service at
-    /// its PIN screen. Needs WRITE_SECURE_SETTINGS (one adb grant); without it
-    /// the app screen offers a manual toggle.
-    private fun resumeAccessibility() {
-        if (!Prefs.accessibilityPaused(this)) return
-        if (AccessibilityToggle.enable(this)) {
-            Prefs.setAccessibilityPaused(this, false)
-        }
-    }
-
-    private fun savePurpose(clientId: String, purpose: String) {
-        val db = Db(this)
-        try {
-            db.updatePurpose(clientId, purpose)
-        } finally {
-            db.close()
-        }
-        SyncManager.sync(this)
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        overlay?.hide()
         super.onDestroy()
     }
 }

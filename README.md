@@ -6,9 +6,9 @@ A minimal personal finance app:
   expense tracking, payment initiation, and an idempotent Google Pay webhook.
 - **Frontend** (`frontend/`) — React + Vite UI for login, balance, expenses, and a
   Google Pay flow with a confirmation popup.
-- **Android app** (`android/`) — sideloadable app that asks what a GPay/PhonePe/
-  Paytm payment was for on the payment screen (before the PIN), records it, and
-  syncs it to the backend automatically.
+- **Android app** (`android/`) — sideloadable app that records GPay/PhonePe/Paytm
+  payments from their notifications, asks what each was for with a notification
+  you can reply to, and syncs it to the backend automatically.
 
 ## Run it
 
@@ -66,28 +66,24 @@ The APK is sideloaded, not published. Full setup is in
 1. Build with `cd android && ./build.sh` (uses the local toolchain), via GitHub
    Actions (`.github/workflows/android.yml`), or open `android/` in Android Studio.
 2. Install `app-debug.apk`.
-3. Grant **Accessibility** (the payment reader), **Notification access**,
-   **Display over other apps**, and **Battery unrestricted**. The reader asks for
-   the purpose before you pay and switches itself off before the PIN so UPI apps
-   do not block the payment.
-   - To re-arm it automatically after each payment, run once from a PC:
-     `adb shell pm grant com.financetracker android.permission.WRITE_SECURE_SETTINGS`
+3. Grant **Notification access** and **Allow notifications** (button in the app
+   on Android 13+), plus **Battery unrestricted**. There is no accessibility
+   service and nothing is drawn over payment apps, so UPI apps cannot block
+   payments because of this app.
 4. In the app, set:
    - **Backend URL** — `http://<your-PC-LAN-IP>:8090/api/v1`, or
      `https://finance-tracker-api-samujal.fly.dev/api/v1` after deploying
    - **Device token** — the value of `FINANCE_DEVICE_TOKEN` in `backend/.env`
    - **Wallet balance** — e.g. `5000`
-5. Pay with GPay/PhonePe. The purpose popup appears on the payment screen before
-   the PIN:
+5. Pay with GPay/PhonePe. After the payment a notification appears:
 
    > ₹450 to Sharma Store — what was this for?
 
-6. Type the purpose (or tap a chip) and save, then finish the payment. It is
-   recorded and synced; the confirmation notification completes the row.
+6. Tap **Type purpose** and send, or tap **Food** / **Bills**. It is recorded and
+   synced.
 
-If the popup does not appear (for example, the payment app hides overlays), the
-payment is still recorded from the notification and the purpose is asked after
-you pay.
+If the notification is dismissed, the payment is still recorded; open the app to
+add the purpose.
 
 ## Hosting it (so the phone works anywhere)
 

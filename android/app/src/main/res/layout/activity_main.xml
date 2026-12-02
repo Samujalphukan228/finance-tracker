@@ -22,7 +22,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Records each UPI payment and asks what it was for before you pay. The screen reader switches itself off for the payment so GPay, PhonePe and Paytm don't block it."
+            android:text="Records each UPI payment from the payment app's notification, then asks what it was for with a notification you can reply to."
             android:textColor="#667085"
             android:textSize="14sp" />
 
@@ -36,32 +36,32 @@
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/statusOverlay"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="Display over other apps: checking…"
-            android:textColor="#344054" />
-
-        <Button
-            android:id="@+id/btnOverlay"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Allow display over other apps" />
-
-        <TextView
             android:id="@+id/statusNotifications"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:text="Notification access: checking…"
+            android:text="Payment notification access: checking…"
             android:textColor="#344054" />
 
         <Button
             android:id="@+id/btnNotifications"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Open notification access settings" />
+            android:text="Open payment notification access" />
+
+        <TextView
+            android:id="@+id/statusAppNotifications"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="App notifications: checking…"
+            android:textColor="#344054" />
+
+        <Button
+            android:id="@+id/btnAppNotifications"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Allow purpose notifications" />
 
         <TextView
             android:id="@+id/statusBattery"
@@ -78,34 +78,15 @@
             android:text="Keep running in the background" />
 
         <TextView
-            android:id="@+id/statusAccessibility"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="Payment screen reader: checking…"
-            android:textColor="#344054" />
-
-        <Button
-            android:id="@+id/btnAccessibility"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Open accessibility settings" />
-
-        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
-            android:background="#FFF4E5"
+            android:background="#EAF1FF"
             android:padding="10dp"
-            android:text="How the bypass works: the reader asks for the purpose on the payment screen, then switches itself off before the PIN, so GPay/PhonePe/Paytm never see it. The payment notification switches it back on. Auto re-arm needs one PC command once:\n\nadb shell pm grant com.financetracker android.permission.WRITE_SECURE_SETTINGS\n\nWithout it, tap “Open accessibility settings” after a payment to switch it back on. Payments are still recorded either way."
-            android:textColor="#7A4F01"
+            android:text="No accessibility, no popup over the payment app. After you pay, a notification asks “what was this for?” — reply to it or tap Food / Bills. Notifications never interfere with GPay, PhonePe or Paytm, so payments cannot be blocked by this app."
+            android:textColor="#153A8A"
             android:textSize="12sp" />
 
-        <Button
-            android:id="@+id/btnPreviewPopup"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Preview the purpose popup" />
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -221,27 +202,6 @@
             android:background="#FFFFFF"
             android:padding="10dp"
             android:text="No payment notification captured yet."
-            android:textColor="#475467"
-            android:textIsSelectable="true"
-            android:textSize="12sp" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="Debug: last payment screen (accessibility)"
-            android:textColor="#101828"
-            android:textSize="16sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:id="@+id/lastAccessibilityScreen"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="#FFFFFF"
-            android:padding="10dp"
-            android:text="No payment screen captured yet."
             android:textColor="#475467"
             android:textIsSelectable="true"
             android:textSize="12sp" />

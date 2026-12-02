@@ -1,8 +1,11 @@
 package com.financetracker
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
@@ -14,6 +17,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.NotificationManagerCompat
 import java.math.BigDecimal
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -21,69 +25,44 @@ import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
-    private lateinit var statusOverlay: TextView
     private lateinit var statusNotifications: TextView
+    private lateinit var statusAppNotifications: TextView
     private lateinit var statusBattery: TextView
-    private lateinit var statusAccessibility: TextView
     private lateinit var editBackend: EditText
     private lateinit var editToken: EditText
     private lateinit var editBalance: EditText
     private lateinit var lastScreen: TextView
     private lateinit var lastParsed: TextView
-    private lateinit var lastAccessibilityScreen: TextView
     private lateinit var paymentsContainer: LinearLayout
     private lateinit var db: Db
-    private var previewOverlay: PurposeOverlay? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         db = Db(this)
+        PurposeNotifications.createChannel(this)
 
-        statusOverlay = findViewById(R.id.statusOverlay)
         statusNotifications = findViewById(R.id.statusNotifications)
+        statusAppNotifications = findViewById(R.id.statusAppNotifications)
         statusBattery = findViewById(R.id.statusBattery)
-        statusAccessibility = findViewById(R.id.statusAccessibility)
         editBackend = findViewById(R.id.editBackend)
         editToken = findViewById(R.id.editToken)
         editBalance = findViewById(R.id.editBalance)
         lastScreen = findViewById(R.id.lastScreen)
         lastParsed = findViewById(R.id.lastParsed)
-        lastAccessibilityScreen = findViewById(R.id.lastAccessibilityScreen)
         paymentsContainer = findViewById(R.id.paymentsContainer)
 
         editBackend.setText(Prefs.backendUrl(this))
         editToken.setText(Prefs.token(this))
 
-        findViewById<Button>(R.id.btnOverlay).setOnClickListener {
-            if (Settings.canDrawOverlays(this)) {
-                toast("Already allowed")
-            } else {
-                startActivity(
-                    Intent(
-                        Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                        Uri.parse("package:$packageName"),
-                    ),
-                )
-            }
-        }
         findViewById<Button>(R.id.btnNotifications).setOnClickListener {
             startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
         }
+        findViewById<Button>(R.id.btnAppNotifications).setOnClickListener {
+            requestAppNotificationPermission()
+        }
         findViewById<Button>(R.id.btnBattery).setOnClickListener {
             requestBatteryExemption()
-        }
-        findViewById<Button>(R.id.btnAccessibility).setOnClickListener {
-            if (!AccessibilityToggle.isEnabled(this) && AccessibilityToggle.enable(this)) {
-                Prefs.setAccessibilityPaused(this, false)
-                toast("Payment screen reader re-enabled")
-                refresh()
-            } else {
-                if (!AccessibilityToggle.canEnable(this)) {
-                    toast("Toggle Finance Tracker on in the list")
-                }
-                startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-            }
         }
         findViewById<Button>(R.id.btnSaveConfig).setOnClickListener {
             Prefs.setBackendUrl(this, editBackend.text.toString())
@@ -110,9 +89,6 @@ class MainActivity : AppCompatActivity() {
                 }
             }.start()
         }
-        findViewById<Button>(R.id.btnPreviewPopup).setOnClickListener {
-            previewPopup()
-        }
     }
 
     override fun onResume() {
@@ -122,46 +98,18 @@ class MainActivity : AppCompatActivity() {
 
     private fun refresh() {
         db.expirePending(System.currentTimeMillis() - 60 * 60 * 1000)
-        statusOverlay.text =
-            "Display over other apps: " + if (Settings.canDrawOverlays(this)) "ON" else "OFF"
         statusNotifications.text =
-            "Notification access: " + if (isNotificationListenerEnabled()) "ON" else "OFF"
+            "Payment notification access: " +
+            if (isNotificationListenerEnabled()) "ON" else "OFF"
+        statusAppNotifications.text =
+            "App notifications: " +
+            if (NotificationManagerCompat.from(this).areNotificationsEnabled()) {
+                "ON"
+            } else {
+                "OFF — purpose prompts cannot appear"
+            }
         statusBattery.text =
             "Battery unrestricted: " + if (isBatteryExempt()) "ON" else "OFF"
-
-        // If a payment left the reader off and the notification never came,
-        // re-arm it when the app is opened.
-        if (Prefs.accessibilityPaused(this) && !AccessibilityToggle.isEnabled(this)) {
-            if (AccessibilityToggle.enable(this)) {
-                Prefs.setAccessibilityPaused(this, false)
-            }
-        }
-        val readerOn = AccessibilityToggle.isEnabled(this)
-        statusAccessibility.text = buildString {
-            append("Payment screen reader: ")
-            append(
-                when {
-                    readerOn -> "ON"
-                    Prefs.accessibilityPaused(this@MainActivity) ->
-                        "PAUSED — waiting for your payment"
-                    else -> "OFF"
-                },
-            )
-            if (!readerOn) {
-                append("\nAuto re-arm: ")
-                append(
-                    if (AccessibilityToggle.canEnable(this@MainActivity)) {
-                        "ready"
-                    } else {
-                        "needs the adb grant shown below"
-                    },
-                )
-            }
-        }
-
-        lastAccessibilityScreen.text = Prefs.lastScreen(this).ifBlank {
-            "No payment screen captured yet."
-        }
 
         val notification = Prefs.lastNotification(this)
         lastScreen.text = if (notification.isBlank()) {
@@ -197,7 +145,7 @@ class MainActivity : AppCompatActivity() {
         if (payments.isEmpty()) {
             paymentsContainer.addView(
                 TextView(this).apply {
-                    text = "No payments yet. Pay with GPay/PhonePe and the purpose popup appears on the payment screen."
+                    text = "No payments yet. Pay with GPay/PhonePe and reply to the purpose notification."
                     setPadding(0, 12, 0, 12)
                     setTextColor(0xFF667085.toInt())
                 },
@@ -252,25 +200,34 @@ class MainActivity : AppCompatActivity() {
             .show()
     }
 
-    private fun previewPopup() {
-        if (!Settings.canDrawOverlays(this)) {
-            toast("Allow display over other apps first")
-            return
+    private fun requestAppNotificationPermission() {
+        val granted = Build.VERSION.SDK_INT < 33 ||
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                REQUEST_NOTIFICATIONS,
+            )
+        } else {
+            startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, packageName),
+            )
         }
-        val overlay = previewOverlay ?: PurposeOverlay(this).also { previewOverlay = it }
-        toast("Preview: this is the popup shown before you pay")
-        overlay.show(
-            amountPaise = 45_000,
-            payee = "Sharma Store",
-            title = "Before you pay",
-            onSave = { purpose ->
-                toast(if (purpose.isBlank()) "Saved without a purpose" else "Saved: $purpose")
-            },
-            onSkip = { toast("Skipped") },
-        )
     }
 
-    private fun requestBatteryExemption() {        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_NOTIFICATIONS) refresh()
+    }
+
+    private fun requestBatteryExemption() {
+        val power = getSystemService(Context.POWER_SERVICE) as PowerManager
         if (power.isIgnoringBatteryOptimizations(packageName)) {
             toast("Already unrestricted")
             return
@@ -305,8 +262,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        previewOverlay?.hide()
         db.close()
         super.onDestroy()
+    }
+
+    companion object {
+        private const val REQUEST_NOTIFICATIONS = 1001
     }
 }

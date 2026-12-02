@@ -1,6 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Finance Tracker</string>
-    <string name="accessibility_label">Finance Tracker payment reader</string>
     <string name="notification_label">Finance Tracker payment confirmations</string>
-    <string name="accessibility_description">Reads the amount and payee shown on the payment app screen to ask for the purpose before you pay. It switches itself off as soon as you save, so the payment app never sees it at the PIN screen, and the payment notification turns it back on. Only Google Pay, PhonePe and Paytm are monitored. PINs and password fields are never read.</string>
 </resources>
