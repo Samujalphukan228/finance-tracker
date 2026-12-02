@@ -120,6 +120,36 @@ object ApiClient {
         }
     }
 
+    /// Uploads a diagnostic report. Returns true when the backend stored it.
+    fun postDiagnostics(context: Context, report: JSONObject): Boolean {
+        val base = Prefs.backendUrl(context).trimEnd('/')
+        if (base.isEmpty()) return false
+
+        val connection = try {
+            (URL("$base/diagnostics").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 10_000
+                readTimeout = 10_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                val token = Prefs.token(context)
+                if (token.isNotEmpty()) setRequestProperty("X-Device-Token", token)
+            }
+        } catch (_: Exception) {
+            return false
+        }
+        return try {
+            connection.outputStream.use {
+                it.write(report.toString().toByteArray(Charsets.UTF_8))
+            }
+            connection.responseCode in 200..299
+        } catch (_: Exception) {
+            false
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     fun postTransaction(context: Context, payment: Payment): Boolean {
         val base = Prefs.backendUrl(context).trimEnd('/')
         if (base.isEmpty()) return false

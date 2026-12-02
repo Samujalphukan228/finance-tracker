@@ -348,6 +348,34 @@ pub async fn list_transactions(
     Ok(Json(response))
 }
 
+/// Stores the last diagnostic report from the Android app so the phone can be
+/// debugged without the user copying text by hand. Auth-protected like every
+/// other endpoint; the payload is opaque JSON and never touches money.
+pub async fn put_diagnostics(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(body): Json<serde_json::Value>,
+) -> Result<Json<serde_json::Value>> {
+    authorized(&headers)?;
+    {
+        let mut diagnostics = lock(&state.diagnostics);
+        *diagnostics = Some(body.clone());
+    }
+    state.save();
+    Ok(Json(body))
+}
+
+pub async fn get_diagnostics(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<serde_json::Value>> {
+    authorized(&headers)?;
+    let value = lock(&state.diagnostics)
+        .clone()
+        .unwrap_or(serde_json::Value::Null);
+    Ok(Json(value))
+}
+
 pub async fn initiate_payment(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -439,6 +467,10 @@ pub fn build_router(state: AppState) -> Router {
             post(create_transaction).get(list_transactions),
         )
         .route("/api/v1/device/transactions", post(device_transaction))
+        .route(
+            "/api/v1/diagnostics",
+            post(put_diagnostics).get(get_diagnostics),
+        )
         .route("/api/v1/payments", post(initiate_payment))
         .route("/api/v1/webhooks/payments", post(payment_webhook))
         .route("/{*rest}", get(not_found))

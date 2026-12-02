@@ -39,6 +39,10 @@ struct Snapshot {
     payments: Vec<Payment>,
     processed_events: Vec<String>,
     device_transactions: HashMap<String, Transaction>,
+    /// Last diagnostic report uploaded by the Android app. Purely for
+    /// debugging why a payment was or was not recorded; never used for money.
+    #[serde(default)]
+    diagnostics: Option<serde_json::Value>,
 }
 
 #[derive(Clone)]
@@ -48,6 +52,7 @@ pub struct AppState {
     pub payments: Arc<Mutex<Vec<Payment>>>,
     pub processed_events: Arc<Mutex<Vec<String>>>,
     pub device_transactions: Arc<Mutex<HashMap<String, Transaction>>>,
+    pub diagnostics: Arc<Mutex<Option<serde_json::Value>>>,
     data_file: Arc<PathBuf>,
     persist_lock: Arc<Mutex<()>>,
 }
@@ -63,6 +68,7 @@ impl AppState {
             payments: Arc::new(Mutex::new(snapshot.payments)),
             processed_events: Arc::new(Mutex::new(snapshot.processed_events)),
             device_transactions: Arc::new(Mutex::new(snapshot.device_transactions)),
+            diagnostics: Arc::new(Mutex::new(snapshot.diagnostics)),
             data_file: Arc::new(data_file),
             persist_lock: Arc::new(Mutex::new(())),
         }
@@ -80,6 +86,7 @@ impl AppState {
             payments: lock(&self.payments).clone(),
             processed_events: lock(&self.processed_events).clone(),
             device_transactions: lock(&self.device_transactions).clone(),
+            diagnostics: lock(&self.diagnostics).clone(),
         };
 
         let path = self.data_file.as_path();

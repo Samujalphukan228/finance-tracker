@@ -31,6 +31,9 @@ object SyncManager {
             val db = Db(appContext)
             var reached = false
             try {
+                // Send a report first, while the local database still holds any
+                // payment that the upload below is about to mark as synced.
+                Diagnostics.upload(appContext, db)
                 for (payment in db.unsynced()) {
                     if (!ApiClient.postTransaction(appContext, payment)) break
                     db.markSynced(payment.clientId)
