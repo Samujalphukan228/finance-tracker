@@ -96,7 +96,9 @@ class PaymentNotificationListener : NotificationListenerService() {
             }
             SyncManager.sync(this)
             if (payment.purpose.isBlank()) {
-                handler.post { PurposeNotifications.show(this, payment) }
+                // Post synchronously: on aggressive OEMs the service can be
+                // frozen the moment onNotificationPosted returns.
+                PurposeNotifications.show(this, payment)
             }
         } finally {
             db.close()

@@ -63,6 +63,12 @@
             android:layout_height="wrap_content"
             android:text="Allow purpose notifications" />
 
+        <Button
+            android:id="@+id/btnTestPurpose"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Test purpose notification" />
+
         <TextView
             android:id="@+id/statusBattery"
             android:layout_width="match_parent"
@@ -191,6 +197,15 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="Parser: waiting for a payment notification."
+            android:textColor="#155EEF"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/lastPrompt"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:text="Purpose prompt: not attempted yet"
             android:textColor="#155EEF"
             android:textSize="13sp" />
 

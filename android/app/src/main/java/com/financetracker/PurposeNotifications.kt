@@ -38,10 +38,24 @@ object PurposeNotifications {
 
     fun notifyId(clientId: String): Int = clientId.hashCode()
 
+    fun channelBlocked(context: Context): Boolean {
+        val manager =
+            context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val channel = manager.getNotificationChannel(CHANNEL_ID) ?: return false
+        return channel.importance == NotificationManager.IMPORTANCE_NONE
+    }
+
     fun show(context: Context, payment: Payment) {
         val manager = NotificationManagerCompat.from(context)
-        if (!manager.areNotificationsEnabled()) return
+        if (!manager.areNotificationsEnabled()) {
+            Prefs.setLastPrompt(context, "skipped: notifications are OFF for this app")
+            return
+        }
         createChannel(context)
+        if (channelBlocked(context)) {
+            Prefs.setLastPrompt(context, "skipped: \"Payment purpose\" channel is blocked")
+            return
+        }
 
         val amount = BigDecimal(payment.amountPaise).movePointLeft(2).toPlainString()
         val target = if (payment.payee.isBlank()) "" else " to ${payment.payee}"
@@ -94,7 +108,11 @@ object PurposeNotifications {
 
         try {
             manager.notify(notifyId(payment.clientId), notification)
-        } catch (_: SecurityException) {
+            val time = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
+                .format(java.util.Date())
+            Prefs.setLastPrompt(context, "posted $time")
+        } catch (e: SecurityException) {
+            Prefs.setLastPrompt(context, "error: ${e.message ?: "not allowed"}")
         }
     }
 

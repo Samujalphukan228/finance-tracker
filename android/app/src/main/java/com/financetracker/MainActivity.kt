@@ -33,6 +33,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var editBalance: EditText
     private lateinit var lastScreen: TextView
     private lateinit var lastParsed: TextView
+    private lateinit var lastPrompt: TextView
     private lateinit var paymentsContainer: LinearLayout
     private lateinit var db: Db
 
@@ -50,6 +51,7 @@ class MainActivity : AppCompatActivity() {
         editBalance = findViewById(R.id.editBalance)
         lastScreen = findViewById(R.id.lastScreen)
         lastParsed = findViewById(R.id.lastParsed)
+        lastPrompt = findViewById(R.id.lastPrompt)
         paymentsContainer = findViewById(R.id.paymentsContainer)
 
         editBackend.setText(Prefs.backendUrl(this))
@@ -60,6 +62,21 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.btnAppNotifications).setOnClickListener {
             requestAppNotificationPermission()
+        }
+        findViewById<Button>(R.id.btnTestPurpose).setOnClickListener {
+            val fake = Payment(
+                clientId = "test-${System.currentTimeMillis()}",
+                amountPaise = 100,
+                payee = "Test Shop",
+                purpose = "",
+                occurredAt = System.currentTimeMillis(),
+                status = PaymentStatus.COMPLETED,
+                source = "test",
+                synced = true,
+            )
+            PurposeNotifications.show(this, fake)
+            toast("Test purpose notification sent")
+            paymentsContainer.postDelayed({ refresh() }, 800)
         }
         findViewById<Button>(R.id.btnBattery).setOnClickListener {
             requestBatteryExemption()
@@ -101,13 +118,25 @@ class MainActivity : AppCompatActivity() {
         statusNotifications.text =
             "Payment notification access: " +
             if (isNotificationListenerEnabled()) "ON" else "OFF"
-        statusAppNotifications.text =
-            "App notifications: " +
-            if (NotificationManagerCompat.from(this).areNotificationsEnabled()) {
-                "ON"
-            } else {
-                "OFF — purpose prompts cannot appear"
-            }
+        statusAppNotifications.text = buildString {
+            append("App notifications: ")
+            append(
+                if (NotificationManagerCompat.from(this@MainActivity)
+                        .areNotificationsEnabled()
+                ) {
+                    "ON"
+                } else {
+                    "OFF — purpose prompts cannot appear"
+                },
+            )
+            append("\nPurpose channel: ")
+            append(
+                when {
+                    PurposeNotifications.channelBlocked(this@MainActivity) -> "BLOCKED"
+                    else -> "ON"
+                },
+            )
+        }
         statusBattery.text =
             "Battery unrestricted: " + if (isBatteryExempt()) "ON" else "OFF"
 
@@ -134,6 +163,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 "Parser: ₹$amount → ${parsed.payee ?: "unknown payee"} ($state)"
             }
+        }
+
+        lastPrompt.text = "Purpose prompt: " + Prefs.lastPrompt(this).ifBlank {
+            "not attempted yet"
         }
 
         renderPayments()
