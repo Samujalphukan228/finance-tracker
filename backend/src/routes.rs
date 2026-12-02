@@ -232,15 +232,11 @@ fn apply_transaction(
     reason: String,
 ) -> Result<Transaction> {
     let mut wallet = lock(&state.wallet);
-    if !wallet.initialized {
-        return Err(AppError::bad_request("wallet not initialized"));
-    }
-    if amount > wallet.balance {
-        return Err(AppError::bad_request("insufficient funds"));
-    }
-
-    let balance_after = wallet.balance - amount;
-    wallet.balance = balance_after;
+    // A payment that already happened must never be rejected because the
+    // ledger was never seeded or has run low. A fresh wallet starts at zero and
+    // the balance is allowed to go negative until the user sets the real one.
+    wallet.initialized = true;
+    wallet.balance -= amount;
 
     let transaction = Transaction {
         id: uuid::Uuid::new_v4().to_string(),

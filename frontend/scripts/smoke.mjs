@@ -149,11 +149,21 @@ async function main() {
   check('exactly 2 transactions recorded', Array.isArray(list.data) && list.data.length === 2, `got ${list.data?.length}`);
 
   console.log('\nGuards');
+  // A real payment must be recorded even when it exceeds the tracked balance:
+  // the phone can pay before the user has seeded their wallet.
   const overdraft = await call('/transactions', {
     method: 'POST',
     body: { amount: 999999, date: '2026-11-30', reason: 'Too much' },
+    expect: 200,
   });
-  check('overdraft rejected with 400', overdraft.status === 400, `status ${overdraft.status}`);
+  check('overdraft is recorded instead of rejected', overdraft.data?.amount === 999999);
+
+  const afterOverdraft = await call('/wallet', { expect: 200 });
+  check(
+    'balance is allowed to go negative',
+    afterOverdraft.data?.balance === 899.5 - 999999,
+    `got ${afterOverdraft.data?.balance}`,
+  );
 
   const missing = await call('/does-not-exist');
   check('unknown route returns 404 JSON', missing.status === 404);
