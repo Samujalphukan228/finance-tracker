@@ -1,7 +1,6 @@
 package com.financetracker
 
-/// Payment apps whose screens and notifications are watched. The screen reader
-/// switches itself off for the payment itself; see PaymentAccessibilityService.
+/// Payment apps whose confirmation notifications are watched.
 object PaymentApps {
     val TARGET_PACKAGES = setOf(
         "com.google.android.apps.nbu.paisa.user", // Google Pay (India)

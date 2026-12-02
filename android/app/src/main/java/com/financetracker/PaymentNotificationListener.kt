@@ -1,8 +1,10 @@
 package com.financetracker
 
 import android.app.Notification
+import android.content.ComponentName
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import java.math.BigDecimal
 import java.util.UUID
 
 /// Watches payment confirmations, records them, and syncs them to the backend.
@@ -10,11 +12,33 @@ import java.util.UUID
 /// It only *reads* the payment app's notification: nothing is drawn over the
 /// payment app and no notification is posted, so GPay/PhonePe/Paytm cannot
 /// treat this app as a security risk. The purpose is entered in the app.
+///
+/// Every step is recorded in Prefs so the app can show where a payment stopped:
+/// listener connected, notification seen, parser result.
 class PaymentNotificationListener : NotificationListenerService() {
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        Prefs.setListenerState(this, "connected", System.currentTimeMillis())
+    }
+
+    override fun onListenerDisconnected() {
+        super.onListenerDisconnected()
+        Prefs.setListenerState(this, "disconnected", System.currentTimeMillis())
+        try {
+            requestRebind(ComponentName(this, PaymentNotificationListener::class.java))
+        } catch (_: Throwable) {
+        }
+    }
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val sbn = sbn ?: return
         val pkg = sbn.packageName ?: return
+
+        // Proof that the listener is alive at all, even if the payment app
+        // notification never arrives.
+        Prefs.setSeenCount(this, Prefs.seenCount(this) + 1)
+
         if (pkg !in PaymentApps.TARGET_PACKAGES) return
 
         val extras = sbn.notification?.extras ?: return
@@ -22,8 +46,51 @@ class PaymentNotificationListener : NotificationListenerService() {
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
 
-        val parsed = PaymentParser.parseNotification(title, text, bigText) ?: return
-        Prefs.setLastNotification(this, parsed.raw)
+        Prefs.setLastNotification(
+            this,
+            buildString {
+                append(pkg)
+                append("\ntitle: ")
+                append(title.orEmpty())
+                append("\ntext: ")
+                append(text.orEmpty())
+                if (!bigText.isNullOrBlank()) {
+                    append("\nbig: ")
+                    append(bigText)
+                }
+            },
+        )
+
+        val parsed = PaymentParser.parseNotification(title, text, bigText)
+        if (parsed == null) {
+            Prefs.setLastParse(this, "notification seen, but no amount recognised")
+            return
+        }
+        if (parsed.amountPaise == null) {
+            Prefs.setLastParse(this, "notification seen, no amount found")
+            return
+        }
+
+        val amountText = BigDecimal(parsed.amountPaise).movePointLeft(2).toPlainString()
+        Prefs.setLastParse(
+            this,
+            buildString {
+                append("₹")
+                append(amountText)
+                append(" → ")
+                append(parsed.payee ?: "unknown payee")
+                append(" (")
+                append(
+                    when {
+                        parsed.failed -> "failed"
+                        parsed.success -> "success"
+                        else -> "ignored"
+                    },
+                )
+                append(")")
+            },
+        )
+
         if (!parsed.success && !parsed.failed) return
 
         val fingerprint = listOf(

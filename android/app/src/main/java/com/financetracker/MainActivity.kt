@@ -143,9 +143,27 @@ class MainActivity : AppCompatActivity() {
 
     private fun refresh() {
         db.expirePending(System.currentTimeMillis() - 60 * 60 * 1000)
-        statusNotifications.text =
-            "Payment notification access: " +
-            if (isNotificationListenerEnabled()) "ON" else "OFF"
+        val listenerState = Prefs.listenerState(this)
+        val listenerSince = Prefs.listenerSince(this)
+        val sinceText = if (listenerSince > 0) {
+            SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(listenerSince))
+        } else {
+            "—"
+        }
+        statusNotifications.text = buildString {
+            append("Payment notification access: ")
+            append(if (isNotificationListenerEnabled()) "ON" else "OFF")
+            append("\nListener: ")
+            append(
+                when (listenerState) {
+                    "connected" -> "connected since $sinceText"
+                    "disconnected" -> "disconnected at $sinceText (reconnecting…)"
+                    else -> "not connected yet"
+                },
+            )
+            append("\nNotifications seen: ")
+            append(Prefs.seenCount(this@MainActivity))
+        }
         statusBattery.text =
             "Battery unrestricted: " + if (isBatteryExempt()) "ON" else "OFF"
         statusBackend.text = "Backend: " + Prefs.lastSync(this).ifBlank {
@@ -154,27 +172,13 @@ class MainActivity : AppCompatActivity() {
 
         val notification = Prefs.lastNotification(this)
         lastScreen.text = if (notification.isBlank()) {
-            "No payment notification captured yet."
+            "No notification from GPay / PhonePe / Paytm seen yet."
         } else {
             notification
         }
 
-        val parsed = PaymentParser.parseNotification(notification, null, null)
-        lastParsed.text = when {
-            notification.isBlank() -> "Parser: waiting for a payment notification."
-            parsed == null -> "Parser: no payment notification captured yet."
-            parsed.amountPaise == null -> "Parser: notification seen, no amount recognised."
-            else -> {
-                val amount = BigDecimal(parsed.amountPaise)
-                    .movePointLeft(2)
-                    .toPlainString()
-                val state = when {
-                    parsed.failed -> "failed"
-                    parsed.success -> "success"
-                    else -> "ignored"
-                }
-                "Parser: ₹$amount → ${parsed.payee ?: "unknown payee"} ($state)"
-            }
+        lastParsed.text = "Parser: " + Prefs.lastParse(this).ifBlank {
+            "no payment notification parsed yet"
         }
 
         lastCrash.text = Prefs.crash(this).ifBlank { "No crash recorded." }

@@ -10,6 +10,10 @@ object Prefs {
     private const val KEY_LAST_NOTIFICATION_FP = "last_notification_fp"
     private const val KEY_CRASH = "last_crash"
     private const val KEY_LAST_SYNC = "last_sync"
+    private const val KEY_LAST_PARSE = "last_parse"
+    private const val KEY_LISTENER_STATE = "listener_state"
+    private const val KEY_LISTENER_SINCE = "listener_since"
+    private const val KEY_SEEN_COUNT = "seen_count"
 
     private fun sp(context: Context) =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -75,5 +79,34 @@ object Prefs {
 
     fun setLastSync(context: Context, value: String) {
         sp(context).edit().putString(KEY_LAST_SYNC, value.take(500)).apply()
+    }
+
+    /// Result of the last payment-notification parse, shown in the app.
+    fun lastParse(context: Context): String =
+        sp(context).getString(KEY_LAST_PARSE, "") ?: ""
+
+    fun setLastParse(context: Context, value: String) {
+        sp(context).edit().putString(KEY_LAST_PARSE, value.take(300)).apply()
+    }
+
+    fun listenerState(context: Context): String =
+        sp(context).getString(KEY_LISTENER_STATE, "") ?: ""
+
+    fun listenerSince(context: Context): Long =
+        sp(context).getLong(KEY_LISTENER_SINCE, 0L)
+
+    fun setListenerState(context: Context, state: String, at: Long) {
+        sp(context).edit()
+            .putString(KEY_LISTENER_STATE, state)
+            .putLong(KEY_LISTENER_SINCE, at)
+            .apply()
+    }
+
+    /// Number of notifications seen since the listener connected. Proves the
+    /// listener is alive even when no payment notification arrives.
+    fun seenCount(context: Context): Int = sp(context).getInt(KEY_SEEN_COUNT, 0)
+
+    fun setSeenCount(context: Context, value: Int) {
+        sp(context).edit().putInt(KEY_SEEN_COUNT, value).apply()
     }
 }
