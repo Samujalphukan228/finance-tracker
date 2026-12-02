@@ -40,7 +40,25 @@ object PurposeNotifications {
         manager.createNotificationChannel(channel)
     }
 
-    fun notifyId(clientId: String): Int = clientId.hashCode()
+    fun notifyId(clientId: String): Int = (clientId.hashCode() and 0x7fffffff).coerceAtLeast(1)
+
+    /// Whether the system actually holds our notification right now. Some OEMs
+    /// accept a notification, report success, and still keep it out of the
+    /// shade; this tells the two cases apart.
+    fun activeInfo(context: Context, id: Int): String {
+        return try {
+            val manager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val active = manager.activeNotifications
+            val found = active.any { it.id == id }
+            "in shade: ${if (found) "YES" else "NO"} (${active.size} active)"
+        } catch (error: Throwable) {
+            "in shade: unknown (${error.javaClass.simpleName})"
+        }
+    }
+
+    fun notificationsAllowed(context: Context): Boolean =
+        NotificationManagerCompat.from(context).areNotificationsEnabled()
 
     fun channelBlocked(context: Context): Boolean {
         val manager =
@@ -54,12 +72,18 @@ object PurposeNotifications {
     /// if the service cannot start (older Android / blocked), it falls back to
     /// a plain notification.
     fun show(context: Context, payment: Payment) {
+        createChannel(context)
+        if (!notificationsAllowed(context)) {
+            Prefs.setLastPrompt(context, "skipped: notifications are OFF for this app")
+            return
+        }
+        if (channelBlocked(context)) {
+            Prefs.setLastPrompt(context, "skipped: \"Payment purpose\" channel is blocked")
+            return
+        }
         try {
             if (PurposePromptService.start(context, payment)) {
-                Prefs.setLastPrompt(
-                    context,
-                    "foreground prompt started ${time()}",
-                )
+                Prefs.setLastPrompt(context, "foreground prompt starting ${time()}")
                 return
             }
         } catch (error: Throwable) {
@@ -96,8 +120,9 @@ object PurposeNotifications {
         }
 
         try {
-            manager.notify(notifyId(payment.clientId), buildPrompt(context, payment))
-            Prefs.setLastPrompt(context, "posted ${time()}")
+            val id = notifyId(payment.clientId)
+            manager.notify(id, buildPrompt(context, payment))
+            Prefs.setLastPrompt(context, "posted ${time()}, ${activeInfo(context, id)}")
         } catch (e: SecurityException) {
             Prefs.setLastPrompt(context, "error: ${e.message ?: "not allowed"}")
         }
@@ -150,6 +175,10 @@ object PurposeNotifications {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
+            .setOngoing(true)
+            .setOnlyAlertOnce(false)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setContentIntent(open)
             .addAction(replyAction)
             .addAction(chip(context, payment.clientId, "Food"))

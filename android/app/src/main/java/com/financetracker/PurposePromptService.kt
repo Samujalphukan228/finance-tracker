@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 
@@ -55,10 +56,27 @@ class PurposePromptService : Service() {
                     0
                 },
             )
+            val id = PurposeNotifications.notifyId(clientId)
             Prefs.setLastPrompt(
                 this,
-                "foreground prompt running (id ${PurposeNotifications.notifyId(clientId)})",
+                "fgs started; allowed=${PurposeNotifications.notificationsAllowed(this)}; " +
+                    "channelBlocked=${PurposeNotifications.channelBlocked(this)}; " +
+                    PurposeNotifications.activeInfo(this, id),
             )
+            // Some ROMs defer the foreground notification. Post it once more
+            // shortly after, then record whether the system kept it.
+            handler.postDelayed({
+                try {
+                    NotificationManagerCompat.from(this)
+                        .notify(id, PurposeNotifications.buildPrompt(this, payment))
+                } catch (_: Throwable) {
+                }
+                Prefs.setLastPrompt(
+                    this,
+                    "fgs; allowed=${PurposeNotifications.notificationsAllowed(this)}; " +
+                        PurposeNotifications.activeInfo(this, id),
+                )
+            }, 2500)
         } catch (error: Throwable) {
             Prefs.setLastPrompt(
                 this,

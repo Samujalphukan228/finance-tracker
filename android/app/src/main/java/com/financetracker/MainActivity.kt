@@ -152,6 +152,16 @@ class MainActivity : AppCompatActivity() {
                     else -> "ON"
                 },
             )
+            append("\nActive notifications: ")
+            append(
+                try {
+                    val manager = getSystemService(Context.NOTIFICATION_SERVICE)
+                        as android.app.NotificationManager
+                    manager.activeNotifications.size.toString()
+                } catch (_: Throwable) {
+                    "unknown"
+                },
+            )
         }
         statusBattery.text =
             "Battery unrestricted: " + if (isBatteryExempt()) "ON" else "OFF"
