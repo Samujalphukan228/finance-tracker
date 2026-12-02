@@ -8,6 +8,8 @@ object Prefs {
     private const val KEY_TOKEN = "device_token"
     private const val KEY_LAST_NOTIFICATION = "last_notification"
     private const val KEY_LAST_NOTIFICATION_FP = "last_notification_fp"
+    private const val KEY_LAST_SCREEN = "last_screen"
+    private const val KEY_ACCESSIBILITY_PAUSED = "accessibility_paused"
 
     private fun sp(context: Context) =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -41,5 +43,22 @@ object Prefs {
 
     fun setLastNotificationFingerprint(context: Context, value: String) {
         sp(context).edit().putString(KEY_LAST_NOTIFICATION_FP, value.take(500)).apply()
+    }
+
+    /// Text seen on the last payment-app screen the accessibility reader parsed.
+    fun lastScreen(context: Context): String =
+        sp(context).getString(KEY_LAST_SCREEN, "") ?: ""
+
+    fun setLastScreen(context: Context, value: String) {
+        sp(context).edit().putString(KEY_LAST_SCREEN, value.take(2000)).apply()
+    }
+
+    /// True while the payment-screen reader has switched itself off for a
+    /// payment and is waiting to be turned back on.
+    fun accessibilityPaused(context: Context): Boolean =
+        sp(context).getBoolean(KEY_ACCESSIBILITY_PAUSED, false)
+
+    fun setAccessibilityPaused(context: Context, value: Boolean) {
+        sp(context).edit().putBoolean(KEY_ACCESSIBILITY_PAUSED, value).apply()
     }
 }

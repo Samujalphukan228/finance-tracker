@@ -8,11 +8,11 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import java.util.UUID
 
-/// Watches payment confirmations. The payment app posts a notification after a
-/// successful payment; that notification is the trigger for the purpose popup.
-///
-/// Accessibility is intentionally not used: UPI apps refuse to complete a
-/// payment while a third-party accessibility service is enabled.
+/// Watches payment confirmations. If the purpose was already captured on the
+/// payment screen, this notification completes that pending row and re-arms
+/// the screen reader (which had switched itself off so UPI apps would pay).
+/// If the screen reader missed the payment, the notification still records it
+/// and asks for the purpose afterwards as a fallback.
 class PaymentNotificationListener : NotificationListenerService() {
 
     private val handler = Handler(Looper.getMainLooper())
@@ -59,6 +59,7 @@ class PaymentNotificationListener : NotificationListenerService() {
                         db.updateStatus(pending.clientId, PaymentStatus.FAILED)
                     }
                 }
+                resumeAccessibility()
                 return
             }
 
@@ -96,6 +97,7 @@ class PaymentNotificationListener : NotificationListenerService() {
                 db.insert(payment)
             }
             SyncManager.sync(this)
+            resumeAccessibility()
             handler.post { promptPurpose(payment) }
         } finally {
             db.close()
@@ -113,6 +115,17 @@ class PaymentNotificationListener : NotificationListenerService() {
             onSave = { purpose -> savePurpose(payment.clientId, purpose) },
             onSkip = {},
         )
+    }
+
+    /// Re-arms the payment-screen reader after a payment. It had switched
+    /// itself off so the payment app would not see an accessibility service at
+    /// its PIN screen. Needs WRITE_SECURE_SETTINGS (one adb grant); without it
+    /// the app screen offers a manual toggle.
+    private fun resumeAccessibility() {
+        if (!Prefs.accessibilityPaused(this)) return
+        if (AccessibilityToggle.enable(this)) {
+            Prefs.setAccessibilityPaused(this, false)
+        }
     }
 
     private fun savePurpose(clientId: String, purpose: String) {

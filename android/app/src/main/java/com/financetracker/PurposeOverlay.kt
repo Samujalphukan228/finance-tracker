@@ -23,7 +23,13 @@ class PurposeOverlay(private val context: Context) {
     private val windowManager =
         context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
     private val handler = Handler(Looper.getMainLooper())
-    private val autoHide = Runnable { hide() }
+    private var dismissAction: (() -> Unit)? = null
+    private val autoHide = Runnable {
+        val dismiss = dismissAction
+        dismissAction = null
+        hide()
+        dismiss?.invoke()
+    }
     private var root: View? = null
 
     var isShowing: Boolean = false
@@ -32,8 +38,10 @@ class PurposeOverlay(private val context: Context) {
     fun show(
         amountPaise: Long,
         payee: String,
+        title: String = "Payment recorded",
         onSave: (String) -> Unit,
         onSkip: () -> Unit,
+        onDismiss: (() -> Unit)? = null,
     ) {
         if (isShowing) return
         val amount = BigDecimal(amountPaise).movePointLeft(2).toPlainString()
@@ -49,8 +57,8 @@ class PurposeOverlay(private val context: Context) {
             elevation = dp(10).toFloat()
         }
 
-        val title = TextView(context).apply {
-            text = "Payment recorded"
+        val titleView = TextView(context).apply {
+            text = title
             textSize = 13f
             setTextColor(Color.parseColor("#667085"))
         }
@@ -134,7 +142,7 @@ class PurposeOverlay(private val context: Context) {
         actions.addView(skip)
         actions.addView(save)
 
-        card.addView(title)
+        card.addView(titleView)
         card.addView(headline)
         card.addView(hint)
         card.addView(input)
@@ -171,6 +179,7 @@ class PurposeOverlay(private val context: Context) {
 
         root = container
         isShowing = true
+        dismissAction = onDismiss
         handler.removeCallbacks(autoHide)
         handler.postDelayed(autoHide, 90_000)
         input.requestFocus()
@@ -183,6 +192,7 @@ class PurposeOverlay(private val context: Context) {
 
     fun hide() {
         handler.removeCallbacks(autoHide)
+        dismissAction = null
         val view = root ?: return
         try {
             windowManager.removeView(view)

@@ -22,7 +22,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Records each UPI payment from the payment app's notification and asks what it was for right after you pay."
+            android:text="Records each UPI payment and asks what it was for before you pay. The screen reader switches itself off for the payment so GPay, PhonePe and Paytm don't block it."
             android:textColor="#667085"
             android:textSize="14sp" />
 
@@ -78,12 +78,26 @@
             android:text="Keep running in the background" />
 
         <TextView
+            android:id="@+id/statusAccessibility"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Payment screen reader: checking…"
+            android:textColor="#344054" />
+
+        <Button
+            android:id="@+id/btnAccessibility"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Open accessibility settings" />
+
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:background="#FFF4E5"
             android:padding="10dp"
-            android:text="Accessibility is not used on purpose: GPay, PhonePe, Paytm and most bank apps block payments while an unverified accessibility service is enabled. This app reads only the payment notification after you pay."
+            android:text="How the bypass works: the reader asks for the purpose on the payment screen, then switches itself off before the PIN, so GPay/PhonePe/Paytm never see it. The payment notification switches it back on. Auto re-arm needs one PC command once:\n\nadb shell pm grant com.financetracker android.permission.WRITE_SECURE_SETTINGS\n\nWithout it, tap “Open accessibility settings” after a payment to switch it back on. Payments are still recorded either way."
             android:textColor="#7A4F01"
             android:textSize="12sp" />
 
@@ -92,7 +106,6 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Preview the purpose popup" />
-
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -208,6 +221,27 @@
             android:background="#FFFFFF"
             android:padding="10dp"
             android:text="No payment notification captured yet."
+            android:textColor="#475467"
+            android:textIsSelectable="true"
+            android:textSize="12sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Debug: last payment screen (accessibility)"
+            android:textColor="#101828"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/lastAccessibilityScreen"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="#FFFFFF"
+            android:padding="10dp"
+            android:text="No payment screen captured yet."
             android:textColor="#475467"
             android:textIsSelectable="true"
             android:textSize="12sp" />

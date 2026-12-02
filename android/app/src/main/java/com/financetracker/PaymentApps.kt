@@ -1,8 +1,7 @@
 package com.financetracker
 
-/// Payment apps whose notifications are watched. Reading notifications is
-/// allowed by Android; accessibility is deliberately not used because UPI
-/// apps block payments while an unverified accessibility service is running.
+/// Payment apps whose screens and notifications are watched. The screen reader
+/// switches itself off for the payment itself; see PaymentAccessibilityService.
 object PaymentApps {
     val TARGET_PACKAGES = setOf(
         "com.google.android.apps.nbu.paisa.user", // Google Pay (India)

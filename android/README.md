@@ -1,35 +1,53 @@
 # Finance Tracker (Android)
 
-A small, sideload-only Android app that watches **Google Pay / PhonePe / Paytm**
-notifications, records every successful payment, and asks **"what was this for?"**
-in a popup right after you pay. It syncs to the Rust backend.
+A small, sideload-only Android app that asks **"what was this for?"** on the
+payment screen before you pay, records the payment, and syncs it to the Rust
+backend.
 
 No Play Store, no root, no bank login. Personal use, open source.
 
-> **Why not read the payment screen?** UPI apps (GPay, PhonePe, Paytm, and most
-> bank apps) refuse to complete a payment while a third-party Accessibility
-> service is enabled, because it could authorize payments. Accessibility is
-> therefore not used at all. The app reads the payment confirmation notification
-> instead, which Android allows and UPI apps do not block.
+> **Why is this possible at all?** GPay, PhonePe and Paytm refuse to complete a
+> payment while a third-party Accessibility service is enabled. So the reader
+> here asks for the purpose on the payment screen, then **switches itself off**
+> before the PIN screen. The payment app sees no accessibility service and pays
+> normally. The confirmation notification then switches the reader back on for
+> the next payment.
 
 ## How it works
 
 ```
-You pay in GPay / PhonePe / Paytm
-   │  (no accessibility service is running)
+You open GPay / PhonePe / Paytm and enter the amount and payee
+   │  (accessibility reader is ON)
+   ▼
+popup: "₹450 to Sharma Store — what was this for?"
+   → Save → recorded locally as PENDING
+   → reader switches itself OFF (disableSelf)
+   ▼
+You pay normally — the payment app never sees the reader
+   │
    ▼
 NotificationListener: "You paid ₹450 to Sharma Store"
-   │
-   ▼
-PaymentParser → amount + payee → saved + synced to the backend
-   │
-   ▼
-overlay: "₹450 to Sharma Store — what was this for?"
-   → Save → purpose syncs to the backend
+   → row marked COMPLETED, synced to the backend
+   → reader switches itself back ON for the next payment
 ```
 
-If the notification is missing or the overlay is hidden, the payment is still
-recorded and synced. Tap it in the app to add the purpose later.
+If the screen reader misses the payment screen, the notification flow still
+records the payment and asks for the purpose after you pay. Nothing is lost
+either way.
+
+## Auto re-arm (one adb command)
+
+Android lets a service switch itself off but not back on. To re-arm
+automatically after each payment, grant this once from a PC with USB debugging:
+
+```bash
+adb shell pm grant com.financetracker android.permission.WRITE_SECURE_SETTINGS
+```
+
+Without it, the app still works: it records the payment after the fact and asks
+for the purpose. The status line in the app shows whether auto re-arm is ready;
+tapping **Open accessibility settings** also lets you switch the reader back on
+by hand.
 
 ## Requirements
 
@@ -95,13 +113,22 @@ for your file manager/browser.
 
 1. Open **Finance Tracker**.
 2. Grant these permissions:
+   - **Accessibility → Finance Tracker payment reader** — allow. This asks for
+     the purpose before you pay, and switches itself off for the payment.
    - **Notification access** — Settings → Notifications → Device & app
-     notifications → Finance Tracker → allow. This is the one that records
-     payments.
+     notifications → Finance Tracker → allow. This confirms and completes the
+     payment.
    - **Display over other apps** — allow. This draws the purpose popup.
    - **Battery unrestricted** — allow (important on Xiaomi/Samsung/Vivo/etc.).
-3. Do **not** enable Accessibility for this app. UPI apps will block payments if
-   you do.
+3. Optional but recommended — re-arm the reader automatically after each
+   payment, once from a PC with USB debugging:
+
+   ```bash
+   adb shell pm grant com.financetracker android.permission.WRITE_SECURE_SETTINGS
+   ```
+
+   Without it the reader stays off after a payment until you toggle it in
+   Settings (or open the app, which tries to re-arm it).
 4. Tap **Preview the purpose popup**. If the ₹450 / Sharma Store card appears and
    the keyboard opens, overlays and input are working.
 5. Set **Backend URL**:
@@ -114,9 +141,10 @@ for your file manager/browser.
    (`FINANCE_DEVICE_TOKEN`). Save.
 7. Set your **Wallet balance** so payments can be subtracted. Do this once, or
    whenever you want to reset it.
-8. Open GPay and pay a small amount (₹1 is fine). **Complete the payment first.**
-   When the confirmation notification appears, the purpose popup opens. Enter
-   the purpose and save.
+8. Open GPay and pay a small amount (₹1 is fine). The purpose popup appears on
+   the payment screen before the PIN. Enter the purpose and save, then complete
+   the payment. After the confirmation notification the reader re-arms (if the
+   adb grant above was done).
 
 ## HTTP vs HTTPS
 
@@ -151,14 +179,18 @@ optimisation is the main reason they get killed.
 
 ## Known limitations
 
-- The purpose is asked **after** payment, not before. UPI apps block payments
-  while a third-party accessibility service is enabled, so pre-payment screen
-  reading is not possible on an unrooted, sideloaded app.
-- It parses the payment app's notification. A wording change in GPay/PhonePe/
-  Paytm can break it; the debug panel at the bottom of the app shows the last
-  notification, so fixing it is a small change in `PaymentParser.kt`.
-- Some payment apps hide overlays on their success screen. The payment is still
-  recorded and synced; tap it in the app to add the purpose.
+- The reader asks for the purpose **before** payment, but UPI apps only stay
+  unblocked because it switches itself off once you save. If the reader cannot
+  parse the payment screen, the payment still goes through the notification
+  fallback (purpose asked after you pay).
+- Automatic re-arm needs the one-time `WRITE_SECURE_SETTINGS` adb grant. Without
+  it, switch the reader back on from the app or Android settings.
+- It parses both the payment screen and the notification. A wording or layout
+  change in GPay/PhonePe/Paytm can break it; the debug panel at the bottom of
+  the app shows the last screen and notification, so fixing it is a small change
+  in `PaymentParser.kt`.
+- Some payment apps hide overlays. If the pre-payment popup is hidden, the
+  notification fallback still records the payment and asks for the purpose.
 - Not publishable on the Play Store. Sideload only.
 - The backend persists to `FINANCE_DATA_FILE` (default `finance-data.json`); the
   phone's local SQLite database is still the source of truth while offline.
@@ -167,13 +199,15 @@ optimisation is the main reason they get killed.
 
 ## Privacy
 
-- Only the payment confirmation notification from the three payment packages is
-  read (`PaymentApps.TARGET_PACKAGES`); every other app is ignored.
-- No accessibility service, so PIN screens and other apps' contents are never
-  readable by this app.
-- Only the extracted amount and payee are stored, never raw notifications.
-- The debug panel keeps the last notification locally in SharedPreferences; it
-  is not uploaded.
+- The accessibility reader only looks at the three payment packages
+  (`PaymentApps.TARGET_PACKAGES`); every other app is ignored. Password fields
+  (`node.isPassword`) are skipped explicitly.
+- It is enabled only long enough to ask for the purpose; it switches itself off
+  before the PIN screen and re-arms after the payment.
+- Only the extracted amount and payee are stored, never raw screens or
+  notifications.
+- The debug panel keeps the last screen/notification locally in
+  SharedPreferences; it is not uploaded.
 - API calls are authenticated with the device token and sent over HTTPS when the
   hosted backend is used.
 
