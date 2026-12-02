@@ -36,10 +36,11 @@ object SyncManager {
                     db.markSynced(payment.clientId)
                     reached = true
                 }
-                val remote = ApiClient.fetchTransactions(appContext)
-                if (remote != null) {
+                val fetch = ApiClient.fetchTransactions(appContext)
+                Prefs.setLastSync(appContext, fetch.detail)
+                if (fetch.transactions != null) {
                     reached = true
-                    importRemote(db, remote)
+                    importRemote(db, fetch.transactions)
                 }
             } finally {
                 db.close()

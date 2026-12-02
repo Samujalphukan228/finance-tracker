@@ -26,6 +26,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var statusNotifications: TextView
     private lateinit var statusBattery: TextView
+    private lateinit var statusBackend: TextView
     private lateinit var editBackend: EditText
     private lateinit var editToken: EditText
     private lateinit var editBalance: EditText
@@ -47,6 +48,7 @@ class MainActivity : AppCompatActivity() {
 
         statusNotifications = findViewById(R.id.statusNotifications)
         statusBattery = findViewById(R.id.statusBattery)
+        statusBackend = findViewById(R.id.statusBackend)
         editBackend = findViewById(R.id.editBackend)
         editToken = findViewById(R.id.editToken)
         editBalance = findViewById(R.id.editBalance)
@@ -68,7 +70,17 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btnSaveConfig).setOnClickListener {
             Prefs.setBackendUrl(this, editBackend.text.toString())
             Prefs.setToken(this, editToken.text.toString())
-            toast("Saved")
+            val saved = Prefs.backendUrl(this)
+            if (saved.isNotEmpty() && !saved.contains("/api/v1")) {
+                toast("Saved — but the URL should end with /api/v1")
+            } else {
+                toast("Saved")
+            }
+            pullFromBackend(showResult = true)
+        }
+        findViewById<Button>(R.id.btnTestBackend).setOnClickListener {
+            toast("Testing…")
+            pullFromBackend(showResult = true)
         }
         findViewById<Button>(R.id.btnSync).setOnClickListener {
             toast("Syncing…")
@@ -111,10 +123,8 @@ class MainActivity : AppCompatActivity() {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 refresh()
                 if (showResult) {
-                    toast(
-                        if (reached) "Synced with the backend"
-                        else "Couldn't reach the backend — check the URL and token",
-                    )
+                    val detail = Prefs.lastSync(this)
+                    toast(if (reached) "Synced — $detail" else "Failed — $detail")
                 }
             }
         }.start()
@@ -138,6 +148,9 @@ class MainActivity : AppCompatActivity() {
             if (isNotificationListenerEnabled()) "ON" else "OFF"
         statusBattery.text =
             "Battery unrestricted: " + if (isBatteryExempt()) "ON" else "OFF"
+        statusBackend.text = "Backend: " + Prefs.lastSync(this).ifBlank {
+            "not contacted yet"
+        }
 
         val notification = Prefs.lastNotification(this)
         lastScreen.text = if (notification.isBlank()) {

@@ -16,14 +16,22 @@ object ApiClient {
         val reason: String,
     )
 
-    /// Downloads every transaction from the backend. Returns null when the
-    /// backend is unreachable or not configured.
-    fun fetchTransactions(context: Context): List<RemoteTransaction>? {
-        val base = Prefs.backendUrl(context).trimEnd('/')
-        if (base.isEmpty()) return null
+    /// Outcome of a download attempt, with a human-readable detail line that
+    /// the app shows so a wrong URL or token is obvious.
+    data class RemoteFetch(
+        val transactions: List<RemoteTransaction>?,
+        val detail: String,
+    )
 
-        val connection = (URL("$base/transactions").openConnection() as HttpURLConnection)
-            .apply {
+    /// Downloads every transaction from the backend.
+    fun fetchTransactions(context: Context): RemoteFetch {
+        val base = Prefs.backendUrl(context).trimEnd('/')
+        if (base.isEmpty()) {
+            return RemoteFetch(null, "no backend URL saved")
+        }
+        val url = "$base/transactions"
+        val connection = try {
+            (URL(url).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 10_000
                 readTimeout = 10_000
@@ -31,8 +39,19 @@ object ApiClient {
                 val token = Prefs.token(context)
                 if (token.isNotEmpty()) setRequestProperty("X-Device-Token", token)
             }
+        } catch (error: Exception) {
+            return RemoteFetch(null, "$url → ${error.javaClass.simpleName}")
+        }
         return try {
-            if (connection.responseCode !in 200..299) return null
+            val code = connection.responseCode
+            if (code !in 200..299) {
+                val hint = when (code) {
+                    401, 403 -> " — token wrong or missing"
+                    404 -> " — URL must end with /api/v1"
+                    else -> ""
+                }
+                return RemoteFetch(null, "GET $url → HTTP $code$hint")
+            }
             val body = connection.inputStream.bufferedReader().use { it.readText() }
             val array = JSONArray(body)
             val result = mutableListOf<RemoteTransaction>()
@@ -50,9 +69,12 @@ object ApiClient {
                     ),
                 )
             }
-            result
-        } catch (_: Exception) {
-            null
+            RemoteFetch(result, "GET $url → HTTP $code, ${result.size} transactions")
+        } catch (error: Exception) {
+            RemoteFetch(
+                null,
+                "GET $url → ${error.javaClass.simpleName}: ${error.message.orEmpty()}",
+            )
         } finally {
             connection.disconnect()
         }

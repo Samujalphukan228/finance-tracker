@@ -114,6 +114,22 @@
             android:text="Save backend settings" />
 
         <TextView
+            android:id="@+id/statusBackend"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Backend: not contacted yet."
+            android:textColor="#475467"
+            android:textIsSelectable="true"
+            android:textSize="12sp" />
+
+        <Button
+            android:id="@+id/btnTestBackend"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Test backend" />
+
+        <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"

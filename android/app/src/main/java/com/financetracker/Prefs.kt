@@ -9,15 +9,32 @@ object Prefs {
     private const val KEY_LAST_NOTIFICATION = "last_notification"
     private const val KEY_LAST_NOTIFICATION_FP = "last_notification_fp"
     private const val KEY_CRASH = "last_crash"
+    private const val KEY_LAST_SYNC = "last_sync"
 
     private fun sp(context: Context) =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     fun backendUrl(context: Context): String =
-        sp(context).getString(KEY_BACKEND, "") ?: ""
+        normalizeUrl(sp(context).getString(KEY_BACKEND, "") ?: "")
 
     fun setBackendUrl(context: Context, value: String) {
-        sp(context).edit().putString(KEY_BACKEND, value.trim()).apply()
+        sp(context).edit().putString(KEY_BACKEND, normalizeUrl(value)).apply()
+    }
+
+    /// Accepts "host/api/v1" and adds the scheme, so a URL pasted without
+    /// https:// still works. Local addresses get http, everything else https.
+    private fun normalizeUrl(value: String): String {
+        var url = value.trim()
+        if (url.isEmpty()) return ""
+        if (!url.startsWith("http://", ignoreCase = true) &&
+            !url.startsWith("https://", ignoreCase = true)
+        ) {
+            val host = url.substringBefore('/')
+            val local = host.startsWith("localhost", ignoreCase = true) ||
+                host.firstOrNull()?.isDigit() == true
+            url = (if (local) "http://" else "https://") + url
+        }
+        return url.trimEnd('/')
     }
 
     fun token(context: Context): String =
@@ -50,5 +67,13 @@ object Prefs {
 
     fun setCrash(context: Context, value: String) {
         sp(context).edit().putString(KEY_CRASH, value).apply()
+    }
+
+    /// Result of the last backend download attempt, shown in the app.
+    fun lastSync(context: Context): String =
+        sp(context).getString(KEY_LAST_SYNC, "") ?: ""
+
+    fun setLastSync(context: Context, value: String) {
+        sp(context).edit().putString(KEY_LAST_SYNC, value.take(500)).apply()
     }
 }
