@@ -19,6 +19,8 @@ object Prefs {
     private const val KEY_CALLBACK_COUNT = "callback_count"
     private const val KEY_LAST_CALLBACK_AT = "last_callback_at"
     private const val KEY_RECENT_NOTIFICATIONS = "recent_notifications"
+    private const val KEY_SEEN_PACKAGES = "seen_packages"
+    private const val KEY_SHADE_PACKAGES = "shade_packages"
 
     private fun sp(context: Context) =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -157,5 +159,31 @@ object Prefs {
         sp(context).edit()
             .putString(KEY_RECENT_NOTIFICATIONS, next.toString())
             .apply()
+    }
+
+    /// Notifications received by the listener, counted per app (package name
+    /// only). Shows whether the listener receives live callbacks at all and from
+    /// which apps, without storing any other app's text.
+    fun seenPackages(context: Context): JSONObject = try {
+        JSONObject(sp(context).getString(KEY_SEEN_PACKAGES, "{}") ?: "{}")
+    } catch (_: Exception) {
+        JSONObject()
+    }
+
+    fun recordSeenPackage(context: Context, packageName: String) {
+        val counts = seenPackages(context)
+        counts.put(packageName, counts.optInt(packageName, 0) + 1)
+        sp(context).edit().putString(KEY_SEEN_PACKAGES, counts.toString()).apply()
+    }
+
+    /// Packages of the notifications found in the shade on the last scan.
+    fun shadePackages(context: Context): JSONObject = try {
+        JSONObject(sp(context).getString(KEY_SHADE_PACKAGES, "{}") ?: "{}")
+    } catch (_: Exception) {
+        JSONObject()
+    }
+
+    fun setShadePackages(context: Context, value: JSONObject) {
+        sp(context).edit().putString(KEY_SHADE_PACKAGES, value.toString()).apply()
     }
 }

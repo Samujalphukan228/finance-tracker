@@ -52,6 +52,7 @@ class PaymentNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val sbn = sbn ?: return
+        Prefs.recordSeenPackage(this, sbn.packageName.orEmpty())
         Prefs.setSeenCount(this, Prefs.seenCount(this) + 1)
         Prefs.setCallbackCount(this, Prefs.callbackCount(this) + 1)
         Prefs.setLastCallbackAt(this, System.currentTimeMillis())
@@ -68,6 +69,12 @@ class PaymentNotificationListener : NotificationListenerService() {
         } catch (_: Throwable) {
             null
         } ?: return
+        val shade = JSONObject()
+        for (sbn in active) {
+            val pkg = sbn.packageName.orEmpty()
+            shade.put(pkg, shade.optInt(pkg, 0) + 1)
+        }
+        Prefs.setShadePackages(this, shade)
         for (sbn in active) {
             try {
                 handle(sbn)
