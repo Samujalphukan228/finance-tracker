@@ -16,6 +16,8 @@ object Prefs {
     private const val KEY_LISTENER_STATE = "listener_state"
     private const val KEY_LISTENER_SINCE = "listener_since"
     private const val KEY_SEEN_COUNT = "seen_count"
+    private const val KEY_CALLBACK_COUNT = "callback_count"
+    private const val KEY_LAST_CALLBACK_AT = "last_callback_at"
     private const val KEY_RECENT_NOTIFICATIONS = "recent_notifications"
 
     private fun sp(context: Context) =
@@ -113,9 +115,25 @@ object Prefs {
         sp(context).edit().putInt(KEY_SEEN_COUNT, value).apply()
     }
 
+    /// How many notification callbacks the listener has received, and when the
+    /// last one arrived. Distinguishes "callback never fired" from "callback
+    /// fired but the app ignored it".
+    fun callbackCount(context: Context): Int = sp(context).getInt(KEY_CALLBACK_COUNT, 0)
+
+    fun setCallbackCount(context: Context, value: Int) {
+        sp(context).edit().putInt(KEY_CALLBACK_COUNT, value).apply()
+    }
+
+    fun lastCallbackAt(context: Context): Long = sp(context).getLong(KEY_LAST_CALLBACK_AT, 0L)
+
+    fun setLastCallbackAt(context: Context, value: Long) {
+        sp(context).edit().putLong(KEY_LAST_CALLBACK_AT, value).apply()
+    }
+
     /// The last few notifications received from a payment app, newest first.
     /// Kept so the diagnostics report shows the raw text even when several
-    /// notifications arrive in a row.
+    /// notifications arrive in a row. A notification that is still in the shade
+    /// is seen on every scan; `post_time` keeps it from being added twice.
     fun recentNotifications(context: Context): JSONArray = try {
         JSONArray(sp(context).getString(KEY_RECENT_NOTIFICATIONS, "[]") ?: "[]")
     } catch (_: Exception) {
@@ -125,8 +143,16 @@ object Prefs {
     fun addRecentNotification(context: Context, entry: JSONObject) {
         val current = recentNotifications(context)
         val next = JSONArray().put(entry)
-        for (index in 0 until minOf(current.length(), 4)) {
-            current.optJSONObject(index)?.let { next.put(it) }
+        val packageName = entry.optString("package")
+        val postTime = entry.optLong("post_time", 0L)
+        for (index in 0 until current.length()) {
+            val existing = current.optJSONObject(index) ?: continue
+            val duplicate = postTime > 0 &&
+                existing.optLong("post_time", -1L) == postTime &&
+                existing.optString("package") == packageName
+            if (duplicate) continue
+            if (next.length() >= 5) continue
+            next.put(existing)
         }
         sp(context).edit()
             .putString(KEY_RECENT_NOTIFICATIONS, next.toString())

@@ -2,6 +2,7 @@ package com.financetracker
 
 import android.app.Notification
 import android.content.ComponentName
+import android.os.Bundle
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import org.json.JSONObject
@@ -14,10 +15,10 @@ import java.util.UUID
 /// payment app and no notification is posted, so GPay/PhonePe/Paytm cannot
 /// treat this app as a security risk. The purpose is entered in the app.
 ///
-/// Every step is recorded in Prefs so the app can show where a payment stopped:
-/// listener connected, notification seen, parser result. The last few
-/// notifications from a payment app are kept and uploaded with the diagnostics
-/// report, so the raw text is available even if the parser rejected it.
+/// Payment apps do not always put the amount in the standard title/text fields;
+/// some use text lines, sub-text or a messaging style. Every text field the
+/// notification carries is combined before parsing, and the raw extras are kept
+/// for the diagnostics report.
 class PaymentNotificationListener : NotificationListenerService() {
 
     override fun onCreate() {
@@ -52,6 +53,8 @@ class PaymentNotificationListener : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         val sbn = sbn ?: return
         Prefs.setSeenCount(this, Prefs.seenCount(this) + 1)
+        Prefs.setCallbackCount(this, Prefs.callbackCount(this) + 1)
+        Prefs.setLastCallbackAt(this, System.currentTimeMillis())
         handle(sbn)
     }
 
@@ -77,10 +80,12 @@ class PaymentNotificationListener : NotificationListenerService() {
         val pkg = sbn.packageName ?: return
         if (pkg !in PaymentApps.TARGET_PACKAGES) return
 
-        val extras = sbn.notification?.extras ?: return
+        val notification = sbn.notification ?: return
+        val extras = notification.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString()
+        val rawText = gatherText(extras)
 
         Prefs.setLastNotification(
             this,
@@ -94,12 +99,16 @@ class PaymentNotificationListener : NotificationListenerService() {
                     append("\nbig: ")
                     append(bigText)
                 }
+                if (rawText.isNotBlank()) {
+                    append("\nall: ")
+                    append(rawText)
+                }
             },
         )
 
-        val parsed = PaymentParser.parseNotification(title, text, bigText)
+        val parsed = PaymentParser.parseNotification(rawText, null, null)
         val verdict = when {
-            parsed == null -> "notification seen, but no amount recognised"
+            parsed == null || rawText.isBlank() -> "empty notification, no text at all"
             parsed.amountPaise == null -> "notification seen, no amount found"
             else -> buildString {
                 append("₹")
@@ -120,11 +129,18 @@ class PaymentNotificationListener : NotificationListenerService() {
             this,
             JSONObject().apply {
                 put("at", System.currentTimeMillis())
+                put("post_time", sbn.postTime)
                 put("package", pkg)
+                put("channel", notification.channelId.orEmpty())
+                put("category", notification.category.orEmpty())
+                put("group", sbn.isGroup)
+                put("ongoing", sbn.isOngoing)
                 put("title", title.orEmpty().take(300))
                 put("text", text.orEmpty().take(500))
                 put("big", bigText.orEmpty().take(500))
+                put("all_text", rawText.take(1000))
                 put("verdict", verdict)
+                put("extras", extrasJson(extras))
             },
         )
 
@@ -197,6 +213,52 @@ class PaymentNotificationListener : NotificationListenerService() {
         } finally {
             db.close()
         }
+    }
+
+    /// Every piece of text a notification can carry, in a stable order.
+    private fun gatherText(extras: Bundle): String {
+        val parts = mutableListOf<String>()
+        fun add(value: CharSequence?) {
+            val clean = value?.toString()?.trim().orEmpty()
+            if (clean.isNotEmpty()) parts.add(clean)
+        }
+        add(extras.getCharSequence(Notification.EXTRA_TITLE))
+        add(extras.getCharSequence(Notification.EXTRA_TITLE_BIG))
+        add(extras.getCharSequence(Notification.EXTRA_TEXT))
+        add(extras.getCharSequence(Notification.EXTRA_BIG_TEXT))
+        add(extras.getCharSequence(Notification.EXTRA_SUB_TEXT))
+        add(extras.getCharSequence(Notification.EXTRA_INFO_TEXT))
+        add(extras.getCharSequence(Notification.EXTRA_SUMMARY_TEXT))
+        extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.forEach { add(it) }
+        @Suppress("DEPRECATION")
+        extras.getParcelableArray(Notification.EXTRA_MESSAGES)?.forEach { message ->
+            val bundle = message as? Bundle ?: return@forEach
+            add(bundle.getCharSequence("sender"))
+            add(bundle.getCharSequence("text"))
+        }
+        return parts.distinct().joinToString(" | ")
+    }
+
+    /// All extras as displayable strings. This is what tells us where a payment
+    /// app hides the amount when the standard fields look empty.
+    private fun extrasJson(extras: Bundle): JSONObject {
+        val json = JSONObject()
+        for (key in extras.keySet()) {
+            val value = try {
+                extras.get(key)
+            } catch (_: Throwable) {
+                null
+            }
+            val text = when (value) {
+                null -> "null"
+                is CharSequence -> value.toString()
+                is Array<*> -> value.joinToString(" | ") { it.toString() }
+                is Bundle -> "Bundle(${value.keySet().joinToString(",")})"
+                else -> value.toString()
+            }
+            json.put(key, text.take(400))
+        }
+        return json
     }
 
     companion object {

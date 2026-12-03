@@ -35,6 +35,8 @@ object Diagnostics {
             put("listener_state", Prefs.listenerState(context))
             put("listener_since", iso(Prefs.listenerSince(context)))
             put("notifications_seen", Prefs.seenCount(context))
+            put("callback_count", Prefs.callbackCount(context))
+            put("last_callback_at", iso(Prefs.lastCallbackAt(context)))
             put("last_sync", Prefs.lastSync(context))
             put("last_parse", Prefs.lastParse(context))
             put("last_notification", Prefs.lastNotification(context).take(2000))
