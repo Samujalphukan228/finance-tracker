@@ -143,6 +143,9 @@ class PaymentNotificationListener : NotificationListenerService() {
                 put("extras", extrasJson(extras))
             },
         )
+        // Upload the report as soon as a payment-app notification arrives, so
+        // the raw fields are on the backend even if the app is never opened.
+        SyncManager.sync(this)
 
         if (parsed == null || parsed.amountPaise == null) return
         if (!parsed.success && !parsed.failed) return

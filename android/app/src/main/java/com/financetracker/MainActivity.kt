@@ -162,8 +162,17 @@ class MainActivity : AppCompatActivity() {
                     else -> "not connected yet"
                 },
             )
-            append("\nNotifications seen: ")
-            append(Prefs.seenCount(this@MainActivity))
+            append("\nLive notifications received: ")
+            append(Prefs.callbackCount(this@MainActivity))
+            val lastCallback = Prefs.lastCallbackAt(this@MainActivity)
+            if (lastCallback > 0) {
+                append(" (last ")
+                append(
+                    SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+                        .format(Date(lastCallback)),
+                )
+                append(")")
+            }
         }
         statusBattery.text =
             "Battery unrestricted: " + if (isBatteryExempt()) "ON" else "OFF"
