@@ -1,6 +1,8 @@
 package com.financetracker
 
 import android.content.Context
+import org.json.JSONArray
+import org.json.JSONObject
 
 object Prefs {
     private const val FILE = "finance_prefs"
@@ -14,6 +16,7 @@ object Prefs {
     private const val KEY_LISTENER_STATE = "listener_state"
     private const val KEY_LISTENER_SINCE = "listener_since"
     private const val KEY_SEEN_COUNT = "seen_count"
+    private const val KEY_RECENT_NOTIFICATIONS = "recent_notifications"
 
     private fun sp(context: Context) =
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
@@ -108,5 +111,25 @@ object Prefs {
 
     fun setSeenCount(context: Context, value: Int) {
         sp(context).edit().putInt(KEY_SEEN_COUNT, value).apply()
+    }
+
+    /// The last few notifications received from a payment app, newest first.
+    /// Kept so the diagnostics report shows the raw text even when several
+    /// notifications arrive in a row.
+    fun recentNotifications(context: Context): JSONArray = try {
+        JSONArray(sp(context).getString(KEY_RECENT_NOTIFICATIONS, "[]") ?: "[]")
+    } catch (_: Exception) {
+        JSONArray()
+    }
+
+    fun addRecentNotification(context: Context, entry: JSONObject) {
+        val current = recentNotifications(context)
+        val next = JSONArray().put(entry)
+        for (index in 0 until minOf(current.length(), 4)) {
+            current.optJSONObject(index)?.let { next.put(it) }
+        }
+        sp(context).edit()
+            .putString(KEY_RECENT_NOTIFICATIONS, next.toString())
+            .apply()
     }
 }

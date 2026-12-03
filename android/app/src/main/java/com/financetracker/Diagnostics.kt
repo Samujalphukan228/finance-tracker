@@ -38,6 +38,7 @@ object Diagnostics {
             put("last_sync", Prefs.lastSync(context))
             put("last_parse", Prefs.lastParse(context))
             put("last_notification", Prefs.lastNotification(context).take(2000))
+            put("recent_notifications", Prefs.recentNotifications(context))
             put("last_crash", Prefs.crash(context).take(1000))
             put("backend_url", Prefs.backendUrl(context))
             put("has_token", Prefs.token(context).isNotEmpty())

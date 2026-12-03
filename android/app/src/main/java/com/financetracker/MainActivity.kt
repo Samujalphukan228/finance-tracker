@@ -106,6 +106,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         rebindNotificationListener()
+        PaymentNotificationListener.scanNow()
         refresh()
         // Pull the backend's history on open, so a fresh install still shows
         // everything. Throttled because onResume also fires after dialogs.
